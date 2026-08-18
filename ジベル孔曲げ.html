@@ -1,0 +1,1960 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jiberuko Configurator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:#eef0f4;color:#1a1a2e;min-height:100vh;font-size:14px}
+
+header{background:#1a1a2e;color:#fff;padding:11px 24px;display:flex;align-items:center;gap:10px}
+header h1{font-size:15px;font-weight:600;letter-spacing:.03em}
+header span{font-size:11px;color:#8892b0}
+
+.main{max-width:1400px;margin:0 auto;padding:16px 20px}
+
+/* ── Info bar ── */
+.info-bar{background:#fff;border:1px solid #d0d5dd;border-radius:10px 10px 0 0;padding:12px 18px;display:flex;align-items:center;gap:16px;border-bottom:2px solid #e8ecf0}
+.info-bar .ib-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:#8892b0;white-space:nowrap}
+.info-bar input{border:1px solid #e2e8f0;border-radius:6px;padding:6px 10px;font-size:13px;color:#1a1a2e;background:#fafafa;width:200px;transition:border-color .15s}
+.info-bar input:focus{outline:none;border-color:#4a6fa5;background:#fff}
+.info-bar input.required-empty{border-color:#f0a0a0;background:#fff8f8}
+
+/* ── Jiberuko tabs ── */
+.jib-tabs-row{display:flex;align-items:flex-end;gap:4px;padding:8px 18px 0;background:#fff;border-left:1px solid #d0d5dd;border-right:1px solid #d0d5dd;flex-wrap:wrap}
+.jib-tab{padding:6px 14px;border-radius:7px 7px 0 0;border:1px solid #d0d5dd;border-bottom:none;background:#e8ecf2;color:#4a5568;font-size:12px;font-weight:500;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:4px}
+.jib-tab.active{background:#fff;color:#1a1a2e;border-color:#c0c8d4;border-bottom:1px solid #fff;margin-bottom:-1px;z-index:1}
+.jib-tab .del{color:#bbb;font-size:10px;cursor:pointer;padding:0 2px}
+.jib-tab .del:hover{color:#e74c3c}
+.btn-add-jib{padding:5px 11px;border-radius:6px;border:1.5px dashed #4a6fa5;background:transparent;color:#4a6fa5;font-size:11px;cursor:pointer;margin-bottom:4px}
+.btn-add-jib:hover{background:#eef3fb}
+
+/* ── Main layout ── */
+.layout{display:grid;grid-template-columns:300px 1fr;background:#fff;border:1px solid #d0d5dd;border-radius:0 0 12px 12px;overflow:hidden}
+
+/* ── Left ── */
+.left{border-right:1px solid #eef0f4;display:flex;flex-direction:column;max-height:820px;overflow-y:auto}
+.section-title{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#8892b0;padding:12px 18px 8px;border-bottom:1px solid #f0f2f5;position:sticky;top:0;background:#fff;z-index:1}
+
+/* Shape selector */
+.shape-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px}
+.shape-btn{border:1.5px solid #e2e8f0;border-radius:10px;padding:10px 6px;cursor:pointer;background:#fff;display:flex;flex-direction:column;align-items:center;gap:4px;transition:all .15s}
+.shape-btn:hover{border-color:#4a6fa5;background:#f7f9fc}
+.shape-btn.active{border-color:#4a6fa5;background:#eef3fb}
+.shape-btn svg{width:48px;height:36px}
+.shape-btn .lbl-en{font-size:10px;font-weight:600;color:#4a5568;line-height:1.2}
+.shape-btn .lbl-jp{font-size:9px;font-weight:400;color:#a0aec0;line-height:1.2}
+.shape-btn.active .lbl-en{color:#4a6fa5}
+.shape-btn.active .lbl-jp{color:#7aa3cc}
+
+/* Params */
+.params{padding:8px 18px;display:flex;flex-direction:column;gap:1px}
+.param-group-label{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#b0bec5;margin-top:8px;margin-bottom:3px}
+.param-row{display:grid;grid-template-columns:1fr 88px;align-items:center;gap:8px;padding:2px 0}
+.param-row label{font-size:12px;color:#4a5568;display:flex;align-items:center;gap:5px}
+.param-dot{width:6px;height:6px;border-radius:50%;background:#cbd5e0;flex-shrink:0}
+.param-row input[type=number]{border:1px solid #e2e8f0;border-radius:6px;padding:5px 8px;font-size:12px;color:#1a1a2e;background:#fafafa;width:100%;text-align:right;transition:border-color .15s}
+.param-row input[type=number]:focus{outline:none;border-color:#4a6fa5;background:#fff}
+.param-unit{font-size:10px;color:#b0bec5;text-align:right;padding-right:2px;margin-top:-1px;margin-bottom:3px}
+
+/* Gomu */
+.gomu-toggle{display:flex;align-items:center;padding:10px 18px;border-top:1px solid #f0f2f5;background:#f8f9fb}
+.gomu-toggle label{font-size:12px;color:#4a5568;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:6px}
+.gomu-toggle input[type=checkbox]{width:14px;height:14px;cursor:pointer;accent-color:#4a6fa5}
+.gomu-params{padding:8px 18px 10px;background:#f3f6f9;display:none;flex-direction:column;gap:3px;border-top:1px solid #e8ecf0;border-bottom:1px solid #e8ecf0}
+.gomu-params.open{display:flex}
+.gomu-sub-row{display:flex;gap:6px;align-items:center;padding:2px 0}
+.gomu-sub-row label{font-size:11px;color:#718096;min-width:110px}
+.gomu-sub-row input[type=number]{border:1px solid #e2e8f0;border-radius:5px;padding:4px 7px;font-size:11px;width:76px;text-align:right;background:#fff}
+.gomu-sub-row input[type=number]:focus{outline:none;border-color:#4a6fa5}
+.gomu-radio-row{display:flex;gap:14px;align-items:center;padding:3px 0}
+.gomu-radio-row span{font-size:11px;color:#718096;min-width:50px}
+.gomu-radio-row label{font-size:11px;color:#4a5568;display:flex;align-items:center;gap:4px;cursor:pointer}
+.gomu-radio-row input[type=radio]{accent-color:#4a6fa5}
+.gomu-info{font-size:10px;color:#a0aec0;padding:2px 0;line-height:1.4}
+
+.update-btn-area{padding:10px 18px 14px}
+.btn-update{width:100%;padding:9px;background:#1a1a2e;color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s}
+.btn-update:hover{background:#2d3a5e}
+
+/* Right */
+.right{display:flex;flex-direction:column}
+.preview-header{padding:12px 18px 10px;border-bottom:1px solid #f0f2f5;display:flex;justify-content:space-between;align-items:center}
+.view-tabs{display:flex;gap:4px}
+.view-tab{font-size:11px;font-weight:500;padding:4px 10px;border-radius:6px;border:1px solid #e2e8f0;background:#fff;cursor:pointer;color:#718096;transition:all .12s}
+.view-tab.active{background:#1a1a2e;color:#fff;border-color:#1a1a2e}
+.canvas-area{flex:1;padding:16px;display:flex;justify-content:center;align-items:flex-start;background:#f8f9fb;min-height:460px}
+canvas#preview{max-width:100%;border:1px solid #dde2ea;border-radius:4px;background:#fff}
+
+/* Export bar */
+.export-bar{padding:10px 18px;border-top:1px solid #f0f2f5;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.export-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.export-check{display:flex;align-items:center;gap:5px;font-size:11px;color:#4a5568}
+.export-check input{accent-color:#4a6fa5}
+.btn-exp{padding:7px 16px;border-radius:7px;font-size:12px;font-weight:500;cursor:pointer;transition:all .12s}
+.btn-exp.sec{background:#fff;border:1px solid #e2e8f0;color:#4a5568}
+.btn-exp.sec:hover{border-color:#4a6fa5;color:#4a6fa5}
+.btn-exp.pri{background:#4a6fa5;border:1px solid #4a6fa5;color:#fff}
+.btn-exp.pri:hover{background:#3a5a8f}
+
+/* Modal */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:#fff;border-radius:12px;padding:26px 30px;min-width:340px;box-shadow:0 8px 40px rgba(0,0,0,.18)}
+.modal h2{font-size:15px;font-weight:600;margin-bottom:6px}
+.modal p{font-size:12px;color:#718096;margin-bottom:16px}
+.modal input{width:100%;border:1px solid #e2e8f0;border-radius:7px;padding:8px 11px;font-size:13px;margin-bottom:8px}
+.modal input:focus{outline:none;border-color:#4a6fa5}
+.modal-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
+.modal-btns button{padding:7px 16px;border-radius:7px;font-size:13px;font-weight:500;cursor:pointer}
+.modal-btns .cancel{background:#fff;border:1px solid #e2e8f0;color:#4a5568}
+.modal-btns .confirm{background:#4a6fa5;border:1px solid #4a6fa5;color:#fff}
+
+/* Manual links panel */
+.canvas-wrap{position:relative;display:inline-block}
+.manual-panel{position:absolute;left:50.58%;top:46.05%;width:46.63%;height:49.47%;
+  background:#fff;border:1.5px solid #e07b2a;border-radius:8px;padding:2.2% 2.8%;
+  box-sizing:border-box;font-size:11px;overflow:hidden}
+.manual-panel .mp-group-title{font-size:11px;font-weight:600;color:#1a1a2e;margin:0 0 5px}
+.manual-panel .mp-group-title:not(:first-child){margin-top:9px}
+.manual-panel .mp-btn-row{display:flex;gap:5px;margin-bottom:1px}
+.manual-panel .mp-btn{flex:1;display:block;text-align:center;padding:4px 3px;border:1.3px solid #e07b2a;
+  border-radius:5px;color:#e07b2a;font-weight:600;font-size:10.5px;text-decoration:none;background:#fff;
+  transition:background .15s,color .15s;white-space:nowrap}
+.manual-panel .mp-btn:hover{background:#e07b2a;color:#fff}
+.manual-panel .mp-note{margin-top:9px;padding-top:7px;border-top:1px solid #f0e0d0;color:#4a5568;
+  line-height:1.42;font-size:9.5px}
+.manual-panel .mp-note p{margin:0 0 5px}
+.manual-panel .mp-note p:last-child{margin-bottom:0}
+</style>
+</head>
+<body>
+
+
+
+
+<header>
+  <h1>Jiberuko Configurator</h1>
+  <span>【ジベル仔展開】</span>
+</header>
+
+<div class="main">
+  <div class="info-bar">
+    <span class="ib-label">依頼者 Requester</span>
+    <input type="text" id="requesterName" placeholder="名前を入力...">
+    <span class="ib-label" style="margin-left:8px">プロジェクト Project</span>
+    <input type="text" id="projectName" placeholder="プロジェクト名を入力...">
+    <span style="font-size:11px;color:#f0a000;margin-left:4px" id="nameWarning" style="display:none">⚠ エクスポート前に入力必須（Wajib diisi sebelum export）</span>
+  </div>
+
+  <div class="jib-tabs-row" id="jibTabsRow"></div>
+
+  <div class="layout">
+    <!-- LEFT -->
+    <div class="left">
+      <div class="section-title">形状選択 <span style="font-weight:400;letter-spacing:0;text-transform:none">Shape type</span></div>
+      <div class="shape-grid">
+        <button class="shape-btn active" onclick="selectShape('circular')" id="btn-circular">
+          <svg viewBox="0 0 48 36" fill="none">
+            <ellipse cx="24" cy="27" rx="11" ry="6.5" stroke="#4a6fa5" stroke-width="1.6" fill="#eef3fb"/>
+            <line x1="13" y1="27" x2="16" y2="10" stroke="#4a6fa5" stroke-width="1.6"/>
+            <line x1="35" y1="27" x2="32" y2="10" stroke="#4a6fa5" stroke-width="1.6"/>
+            <ellipse cx="24" cy="10" rx="8" ry="4.5" stroke="#4a6fa5" stroke-width="1.6" fill="#eef3fb"/>
+          </svg>
+          <span class="lbl-en">Circular</span>
+          <span class="lbl-jp">円形</span>
+        </button>
+        <button class="shape-btn" onclick="selectShape('obround')" id="btn-obround">
+          <svg viewBox="0 0 48 36" fill="none">
+            <rect x="9" y="26" width="30" height="9" rx="4.5" stroke="#8892b0" stroke-width="1.5" fill="none"/>
+            <line x1="9" y1="29.5" x2="14" y2="12" stroke="#8892b0" stroke-width="1.3"/>
+            <line x1="39" y1="29.5" x2="34" y2="12" stroke="#8892b0" stroke-width="1.3"/>
+            <rect x="14" y="4" width="20" height="8" rx="4" stroke="#8892b0" stroke-width="1.5" fill="none"/>
+          </svg>
+          <span class="lbl-en">Obround</span>
+          <span class="lbl-jp">小判形</span>
+        </button>
+        <button class="shape-btn" onclick="selectShape('rounded_sq')" id="btn-rounded_sq">
+          <svg viewBox="0 0 48 36" fill="none">
+            <rect x="9" y="25" width="30" height="10" rx="3" stroke="#8892b0" stroke-width="1.5" fill="none"/>
+            <line x1="9" y1="28" x2="14" y2="11" stroke="#8892b0" stroke-width="1.3"/>
+            <line x1="39" y1="28" x2="34" y2="11" stroke="#8892b0" stroke-width="1.3"/>
+            <rect x="14" y="3" width="20" height="9" rx="3" stroke="#8892b0" stroke-width="1.5" fill="none"/>
+          </svg>
+          <span class="lbl-en">Rounded Sq</span>
+          <span class="lbl-jp">角丸四角形</span>
+        </button>
+      </div>
+
+      <div class="section-title">パラメータ <span style="font-weight:400;letter-spacing:0;text-transform:none">Parameters</span></div>
+      <div class="params" id="param-fields"></div>
+
+      <!-- Gomu -->
+      <div class="gomu-toggle">
+        <label><input type="checkbox" id="gomuCheck" onchange="toggleGomu()"> ゴム追加 <span style="color:#a0aec0;font-weight:400">（Add gomu / rubber seal）</span></label>
+      </div>
+      <div class="gomu-params" id="gomuParams">
+        <div class="gomu-radio-row">
+          <span>範囲 Range:</span>
+          <label><input type="radio" name="gomuRange" value="full" checked onchange="toggleGomuPartial()"> 全高 Full height</label>
+          <label><input type="radio" name="gomuRange" value="partial" onchange="toggleGomuPartial()"> 部分 Sebagian</label>
+        </div>
+        <div id="gomuPartialFields" style="display:none;flex-direction:column;gap:3px">
+          <div class="gomu-sub-row">
+            <label>上からの距離<br><span style="font-size:9px;color:#a0aec0">Jarak dari atas</span></label>
+            <input type="number" id="gomuJarak" value="10" min="0" oninput="updatePreview()">
+            <span style="font-size:10px;color:#b0bec5">mm</span>
+          </div>
+          <!-- Plat luar (sebelumnya plat atas) only shown for Sebagian -->
+          <div class="gomu-sub-row" id="platLuarRow">
+            <label>外板 Plat luar</label>
+            <input type="checkbox" id="gomuPlatLuar" onchange="toggleGomuPlatLuarInput();updatePreview()">
+            <span style="font-size:11px;color:#718096">外板あり（Ada plat luar）</span>
+          </div>
+          <div id="gomuPlatLuarValRow" style="display:none">
+            <div class="gomu-sub-row">
+              <label>外板厚さ<br><span style="font-size:9px;color:#a0aec0">Tebal plat luar</span></label>
+              <input type="number" id="gomuPlatLuarVal" value="1.5" min="0" step="0.5" oninput="updatePreview()">
+              <span style="font-size:10px;color:#b0bec5">mm</span>
+            </div>
+          </div>
+          <div class="gomu-info">※ 外板＝ゴムがない上部エリアの被せ板<br>* Plat luar = plat penutup di area atas yang tidak ada gomu-nya</div>
+        </div>
+        <div class="gomu-sub-row">
+          <label>ゴム厚さ<br><span style="font-size:9px;color:#a0aec0">Gomu thickness</span></label>
+          <input type="number" id="gomuThickness" value="3" min="0" step="0.5" oninput="updatePreview()">
+          <span style="font-size:10px;color:#b0bec5">mm</span>
+        </div>
+      </div>
+
+      <!-- Diagonal cut -->
+      <div class="gomu-toggle">
+        <label><input type="checkbox" id="diagCutCheck" onchange="toggleDiagCut()"> 斜めカット <span style="color:#a0aec0;font-weight:400">（Diagonal cut / slanted top）</span></label>
+      </div>
+      <div class="gomu-params" id="diagCutParams">
+        <div class="gomu-sub-row">
+          <label>高低差<br><span style="font-size:9px;color:#a0aec0">Height diff (top corners)</span></label>
+          <input type="number" id="diagHeightDiff" value="20" min="0" step="1" oninput="updatePreview()">
+          <span style="font-size:10px;color:#b0bec5">mm</span>
+        </div>
+        <div class="gomu-sub-row">
+          <label>下げ量（上から）<br><span style="font-size:9px;color:#a0aec0">Jarak turun dari atas</span></label>
+          <input type="number" id="diagShiftDown" value="0" min="0" step="1" oninput="updatePreview()">
+          <span style="font-size:10px;color:#b0bec5">mm</span>
+        </div>
+        <div class="gomu-info">※ 上部の左右角の高さの差 — 正面図で上辺が斜めになります。<br>* Selisih tinggi antara sudut kiri dan kanan bagian atas.<br>※ 下げ量を入力すると、カット面全体が下へ移動します（h1・h2 両方から減算）。<br>* Kalau diisi, seluruh bidang potong turun — h1 &amp; h2 sama-sama dikurangi nilai ini.</div>
+      </div>
+
+      <!-- Vertical cut -->
+      <div class="gomu-toggle">
+        <label><input type="checkbox" id="vertCutCheck" onchange="toggleVertCut()"> 縦カット <span style="color:#a0aec0;font-weight:400">（Vertical cut / 2分割）</span></label>
+      </div>
+      <div class="gomu-params" id="vertCutParams">
+        <div class="gomu-sub-row">
+          <label>上カット長さ<br><span style="font-size:9px;color:#a0aec0">Jib cut length top</span></label>
+          <input type="number" id="vertCutLengthTop" value="0" step="1" oninput="updatePreview()">
+          <span style="font-size:10px;color:#b0bec5">mm</span>
+        </div>
+        <div class="gomu-sub-row">
+          <label>下カット長さ<br><span style="font-size:9px;color:#a0aec0">Jib cut length bot</span></label>
+          <input type="number" id="vertCutLengthBot" value="0" step="1" oninput="updatePreview()">
+          <span style="font-size:10px;color:#b0bec5">mm</span>
+        </div>
+        <div class="gomu-info">※ ジベルコ上下の左端から測定。モジュールA・Bに分割されます。<br>* Diukur dari sisi kiri di level atas dan bawah. Dipecah jadi modul A &amp; B.</div>
+      </div>
+
+      <!-- Geser center -->
+      <div class="gomu-toggle">
+        <label><input type="checkbox" id="geserCenterCheck" onchange="toggleGeserCenter()"> 中心オフセット <span style="color:#a0aec0;font-weight:400">（Geser center）</span></label>
+      </div>
+      <div class="gomu-params" id="geserCenterParams">
+        <div class="gomu-sub-row">
+          <label>オフセット（右へ）<br><span style="font-size:9px;color:#a0aec0">Geser ke kanan</span></label>
+          <input type="number" id="geserCenterVal" value="0" step="1" oninput="updatePreview()">
+          <span style="font-size:10px;color:#b0bec5">mm</span>
+        </div>
+        <div class="gomu-info">※ 上形状の中心を下形状の中心から右へこの値だけずらします。<br>* Center bentuk atas digeser ke kanan sebesar nilai ini.</div>
+      </div>
+
+      <div class="update-btn-area">
+        <button class="btn-update" onclick="updatePreview()">↻ プレビュー更新 Update preview</button>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div class="right">
+      <div class="preview-header">
+        <div style="font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#8892b0">三面図プレビュー Sanmenzu preview</div>
+        <div class="view-tabs">
+          <button class="view-tab active" onclick="setView('all')" id="tab-all">4面図</button>
+          <button class="view-tab" onclick="setView('top')" id="tab-top">平面 Top</button>
+          <button class="view-tab" onclick="setView('side')" id="tab-side">側面 Side</button>
+          <button class="view-tab" onclick="setView('bottom')" id="tab-bottom">下面 Bottom</button>
+        </div>
+      </div>
+      <div class="canvas-area">
+        <div class="canvas-wrap">
+          <canvas id="preview" width="860" height="760"></canvas>
+          <div class="manual-panel" id="manualPanel">
+  <div class="mp-group-title">依頼者案内 ・ Requester manual</div>
+  <div class="mp-btn-row">
+    <a class="mp-btn" target="_blank" rel="noopener"
+       href="https://kmfuser.sharepoint.com/:w:/s/KMFsagyoudata/IQAg2qISWRBgRILnSMwIA88LAVKThk8nzKTCplWHOaOoA0Y?e=BE35Jg">日本語版</a>
+    <a class="mp-btn" target="_blank" rel="noopener"
+       href="https://kmfuser.sharepoint.com/:w:/s/KMFsagyoudata/IQCpHac9ASwIRZVip4be9dl8AbRsspZCSTy7b0Y237L4yiQ?e=hkwGw4">English</a>
+  </div>
+
+  <div class="mp-group-title">3D利用者案内 ・ 3D User manual</div>
+  <div class="mp-btn-row">
+    <a class="mp-btn" target="_blank" rel="noopener"
+       href="https://kmfuser.sharepoint.com/:w:/s/KMFsagyoudata/IQB2GMlkpK-NQpyFTaOgrXoxAZ4EYX6j5IcB_rMsUSIhnSA?e=2s5tnh">日本語版</a>
+    <a class="mp-btn" target="_blank" rel="noopener"
+       href="https://kmfuser.sharepoint.com/:w:/s/KMFsagyoudata/IQC5a9AkXzY6RJWiTXMXVqLzAWnetu_VgNTjMwpKvxIa2ns?e=jqlHN2">English</a>
+  </div>
+  <div class="mp-btn-row">
+    <a class="mp-btn" target="_blank" rel="noopener"
+       href="https://kmfuser.sharepoint.com/:f:/s/KMFsagyoudata/IgClaMMJiHNOQ6FkduPxP0aCATEIRLlcnUC9h8u9Hh3rWVM?e=ufpqmo">ジベル孔３Dファイル・3D Files</a>
+  </div>
+
+  <div class="mp-note">
+    <p>出力したExcelは、件名を「【ジベル孔展開依頼】」として、clarissa@kmf.co.jp あるいは rico@kmf.co.jp 宛てにメールで送付しておいてください。</p>
+    <p>Please send the exported Excel file to the rico@kmf.co.jp or clarissa@kmf.co.jp by email with the subject line "[Request for Jibel Hole Development]".</p>
+  </div>
+</div>
+        </div>
+      </div>
+      <div class="export-bar">
+        <div class="export-left" id="exportChecks"></div>
+        <div style="display:flex;gap:8px">
+          <button class="btn-exp sec" onclick="exportPNG()">PNG保存</button>
+          <button class="btn-exp pri" onclick="triggerExportExcel()">Excel出力 Export</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-overlay" id="nameModal">
+  <div class="modal">
+    <h2>エクスポート前に入力してください</h2>
+    <p>依頼者名とプロジェクト名は必須です。<br><span style="font-size:11px;color:#a0aec0">Nama requester dan nama proyek wajib diisi.</span></p>
+    <input type="text" id="modalRequester" placeholder="依頼者名 / Requester name">
+    <input type="text" id="modalProject" placeholder="プロジェクト名 / Project name">
+    <div class="modal-btns">
+      <button class="cancel" onclick="closeModal()">キャンセル</button>
+      <button class="confirm" onclick="confirmModal()">エクスポート</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════
+let currentView = 'all';
+let currentJib  = 0;
+
+// NOTE: jarak_cut removed from params — now only inside gomu>sebagian
+const SHAPES = {
+  circular: {
+    label:'Circular',
+    params:[
+      {key:'R_atas',       label:'上R（R atas）',              default:150},
+      {key:'R_bawah',      label:'下R（R bawah）',             default:120},
+      {key:'h',            label:'高さ（Height）',              default:80},
+      {key:'tebal',        label:'板厚（Thickness）',           default:3.2, type:'select', options:[3.2,4.5]},
+    ]
+  },
+  obround: {
+    label:'Obround',
+    params:[
+      {key:'R_atas',       label:'上R（R atas）',              default:80},
+      {key:'L1_atas',      label:'上L1（L1 atas）',             default:200},
+      {key:'R_bawah',      label:'下R（R bawah）',             default:60},
+      {key:'L1_bawah',     label:'下L1（L1 bawah）',            default:160},
+      {key:'h',            label:'高さ（Height）',              default:90},
+      {key:'tebal',        label:'板厚（Thickness）',           default:3.2, type:'select', options:[3.2,4.5]},
+    ]
+  },
+  rounded_sq: {
+    label:'Rounded Square',
+    params:[
+      {key:'R_atas',       label:'上R（R atas）',              default:60},
+      {key:'L1_atas',      label:'上L1（X）',         default:200},
+      {key:'L2_atas',      label:'上L2（Y）',         default:180},
+      {key:'R_bawah',      label:'下R（R bawah）',             default:45},
+      {key:'L1_bawah',     label:'下L1（X）',        default:160},
+      {key:'L2_bawah',     label:'下L2（Y）',        default:140},
+      {key:'h',            label:'高さ（Height）',              default:90},
+      {key:'tebal',        label:'板厚（Thickness）',           default:3.2, type:'select', options:[3.2,4.5]},
+    ]
+  }
+};
+
+function defaultCutState(){
+  return {
+    diagonal: { on:false, heightDiff:20, shiftDown:0 },
+    vertical: { on:false, jibCutLengthTop:0, jibCutLengthBot:0 },
+    geserCenter: { on:false, offset:0 }
+  };
+}
+
+let jibList = [{
+  shape:'circular', params:{},
+  gomu:false,
+  gomuData:{range:'full',jarak:10,thickness:3,platLuar:false,platLuarVal:1.5},
+  cuts: defaultCutState()
+}];
+
+// ═══════════════════════════════════════════════════════
+// TAB / JIB MANAGEMENT
+// ═══════════════════════════════════════════════════════
+function addJib(){
+  const n=jibList.length;
+  jibList.push({shape:'circular',params:{},gomu:false,
+    gomuData:{range:'full',jarak:10,thickness:3,platLuar:false,platLuarVal:1.5},
+    cuts: defaultCutState()});
+  renderTabsRow(); switchJib(n);
+}
+function deleteJib(idx){
+  if(jibList.length===1)return;
+  jibList.splice(idx,1);
+  if(currentJib>=jibList.length) currentJib=jibList.length-1;
+  renderTabsRow(); switchJib(currentJib);
+}
+function renderTabsRow(){
+  const row=document.getElementById('jibTabsRow');
+  row.innerHTML='';
+  jibList.forEach((j,i)=>{
+    const t=document.createElement('div');
+    t.className='jib-tab'+(i===currentJib?' active':'');
+    const del=jibList.length>1?`<span class="del" onclick="event.stopPropagation();deleteJib(${i})">✕</span>`:'';
+    t.innerHTML=`Jiberuko ${i+1}${del}`;
+    t.onclick=()=>switchJib(i);
+    row.appendChild(t);
+  });
+  const ab=document.createElement('button');
+  ab.className='btn-add-jib'; ab.textContent='+ ジベルコ追加'; ab.onclick=addJib;
+  row.appendChild(ab);
+  renderExportChecks();
+}
+function switchJib(idx){
+  saveCurrentJib(); currentJib=idx;
+  renderTabsRow(); loadCurrentJib(); renderParams(); updatePreview();
+}
+function saveCurrentJib(){
+  const j=jibList[currentJib];
+  j.shape=currentShapeForJib(); j.params=getParams();
+  j.gomu=document.getElementById('gomuCheck').checked;
+  j.gomuData={
+    range: document.querySelector('input[name=gomuRange]:checked')?.value||'full',
+    jarak: parseFloat(document.getElementById('gomuJarak').value)||10,
+    thickness: parseFloat(document.getElementById('gomuThickness').value)||3,
+    platLuar: document.getElementById('gomuPlatLuar').checked,
+    platLuarVal: parseFloat(document.getElementById('gomuPlatLuarVal').value)||1.5,
+  };
+  j.cuts = {
+    diagonal: {
+      on: document.getElementById('diagCutCheck').checked,
+      heightDiff: (function(v){var n=parseFloat(v);return isNaN(n)?20:n;})(document.getElementById('diagHeightDiff').value),
+      shiftDown: (function(v){var n=parseFloat(v);return isNaN(n)?0:Math.max(n,0);})(document.getElementById('diagShiftDown').value)
+    },
+    vertical: {
+      on: document.getElementById('vertCutCheck').checked,
+      jibCutLengthTop: parseFloat(document.getElementById('vertCutLengthTop').value)||0,
+      jibCutLengthBot: parseFloat(document.getElementById('vertCutLengthBot').value)||0
+    },
+    geserCenter: {
+      on: document.getElementById('geserCenterCheck').checked,
+      offset: parseFloat(document.getElementById('geserCenterVal').value)||0
+    }
+  };
+}
+function loadCurrentJib(){
+  const j=jibList[currentJib];
+  document.querySelectorAll('.shape-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('btn-'+j.shape).classList.add('active');
+  colorShapeBtn(j.shape);
+  document.getElementById('gomuCheck').checked=j.gomu;
+  const gd=j.gomuData||{range:'full',jarak:10,thickness:3,platLuar:false,platLuarVal:1.5};
+  document.getElementById('gomuParams').className='gomu-params'+(j.gomu?' open':'');
+  const rFull=document.querySelector('input[value=full][name=gomuRange]');
+  const rPart=document.querySelector('input[value=partial][name=gomuRange]');
+  if(rFull) rFull.checked=gd.range==='full';
+  if(rPart) rPart.checked=gd.range==='partial';
+  document.getElementById('gomuPartialFields').style.display=gd.range==='partial'?'flex':'none';
+  document.getElementById('gomuJarak').value=gd.jarak;
+  document.getElementById('gomuThickness').value=gd.thickness;
+  document.getElementById('gomuPlatLuar').checked=gd.platLuar||false;
+  document.getElementById('gomuPlatLuarValRow').style.display=(gd.platLuar)?'block':'none';
+  document.getElementById('gomuPlatLuarVal').value=gd.platLuarVal||1.5;
+
+  const cuts=j.cuts||defaultCutState();
+  document.getElementById('diagCutCheck').checked=cuts.diagonal.on;
+  document.getElementById('diagCutParams').className='gomu-params'+(cuts.diagonal.on?' open':'');
+  document.getElementById('diagHeightDiff').value=cuts.diagonal.heightDiff;
+  document.getElementById('diagShiftDown').value=cuts.diagonal.shiftDown||0;
+  const vc=cuts.vertical||{on:false,jibCutLengthTop:0,jibCutLengthBot:0};
+  document.getElementById('vertCutCheck').checked=vc.on;
+  document.getElementById('vertCutParams').className='gomu-params'+(vc.on?' open':'');
+  document.getElementById('vertCutLengthTop').value=vc.jibCutLengthTop||0;
+  document.getElementById('vertCutLengthBot').value=vc.jibCutLengthBot||0;
+  const gc=cuts.geserCenter||{on:false,offset:0};
+  document.getElementById('geserCenterCheck').checked=gc.on;
+  document.getElementById('geserCenterParams').className='gomu-params'+(gc.on?' open':'');
+  document.getElementById('geserCenterVal').value=gc.offset||0;
+}
+function currentShapeForJib(){
+  const a=document.querySelector('.shape-btn.active');
+  return a?a.id.replace('btn-',''):'circular';
+}
+function renderExportChecks(){
+  const c=document.getElementById('exportChecks');
+  c.innerHTML='<span style="font-size:11px;color:#718096;margin-right:4px">出力対象 Export:</span>';
+  jibList.forEach((j,i)=>{
+    const l=document.createElement('label');
+    l.className='export-check';
+    l.innerHTML=`<input type="checkbox" id="expChk${i}" checked> Jiberuko ${i+1}`;
+    c.appendChild(l);
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+// SHAPE / PARAMS
+// ═══════════════════════════════════════════════════════
+function selectShape(shape){
+  saveCurrentJib(); jibList[currentJib].shape=shape;
+  document.querySelectorAll('.shape-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('btn-'+shape).classList.add('active');
+  colorShapeBtn(shape); renderParams(); updatePreview();
+}
+function colorShapeBtn(shape){
+  document.querySelectorAll('.shape-btn svg *[stroke]').forEach(el=>el.setAttribute('stroke','#8892b0'));
+  document.querySelectorAll(`#btn-${shape} svg *[stroke]`).forEach(el=>el.setAttribute('stroke','#4a6fa5'));
+}
+function renderParams(){
+  const container=document.getElementById('param-fields');
+  container.innerHTML='';
+  const shape=jibList[currentJib].shape;
+  const savedP=jibList[currentJib].params||{};
+  const groupMap={R_atas:'Shape dimensions',L1_atas:'Shape dimensions',L2_atas:'Shape dimensions',
+    R_bawah:'Shape dimensions',L1_bawah:'Shape dimensions',L2_bawah:'Shape dimensions',h:'Shape dimensions',
+    tebal:'Material'};
+  let lastGroup='';
+  SHAPES[shape].params.forEach(({key,label,default:def,type,options})=>{
+    const grp=groupMap[key]||'Other';
+    if(grp!==lastGroup){
+      const gl=document.createElement('div');
+      gl.className='param-group-label'; gl.textContent=grp;
+      container.appendChild(gl); lastGroup=grp;
+    }
+    const val=savedP[key]!==undefined?savedP[key]:def;
+    const row=document.createElement('div'); row.className='param-row';
+    if(type==='select'){
+      const opts=options.map(o=>`<option value="${o}"${parseFloat(val)===o?' selected':''}>${o}</option>`).join('');
+      row.innerHTML=`<label><span class="param-dot"></span>${label}</label>
+        <select id="param_${key}" onchange="updatePreview()" style="border:1px solid #e2e8f0;border-radius:6px;padding:5px 6px;font-size:12px;background:#fafafa;width:100%;text-align:right">${opts}</select>`;
+    } else {
+      row.innerHTML=`<label><span class="param-dot"></span>${label}</label>
+        <input type="number" id="param_${key}" value="${val}" min="0" step="0.5" oninput="updatePreview()">`;
+    }
+    container.appendChild(row);
+    const u=document.createElement('div'); u.className='param-unit'; u.textContent='mm';
+    container.appendChild(u);
+  });
+}
+function getParams(){
+  const p={};
+  const shape=jibList[currentJib].shape;
+  SHAPES[shape].params.forEach(({key})=>{
+    const el=document.getElementById('param_'+key);
+    p[key]=el?parseFloat(el.value)||0:0;
+  });
+  return p;
+}
+function toggleGomu(){
+  const on=document.getElementById('gomuCheck').checked;
+  document.getElementById('gomuParams').className='gomu-params'+(on?' open':'');
+  updatePreview();
+}
+function toggleGomuPartial(){
+  const v=document.querySelector('input[name=gomuRange]:checked')?.value;
+  document.getElementById('gomuPartialFields').style.display=v==='partial'?'flex':'none';
+  updatePreview();
+}
+function toggleGomuPlatLuarInput(){
+  const on=document.getElementById('gomuPlatLuar').checked;
+  document.getElementById('gomuPlatLuarValRow').style.display=on?'block':'none';
+}
+function toggleDiagCut(){
+  const on=document.getElementById('diagCutCheck').checked;
+  document.getElementById('diagCutParams').className='gomu-params'+(on?' open':'');
+  updatePreview();
+}
+function toggleVertCut(){
+  const on=document.getElementById('vertCutCheck').checked;
+  document.getElementById('vertCutParams').className='gomu-params'+(on?' open':'');
+  updatePreview();
+}
+function toggleGeserCenter(){
+  const on=document.getElementById('geserCenterCheck').checked;
+  document.getElementById('geserCenterParams').className='gomu-params'+(on?' open':'');
+  updatePreview();
+}
+
+// ═══════════════════════════════════════════════════════
+// PREVIEW ENGINE
+// ═══════════════════════════════════════════════════════
+const CM='#1a5fa8';   // main shape
+const CD='#c0392b';   // dimension
+const CT='#e67e22';   // thickness
+const CG='#27ae60';   // gomu
+const CX='#b8c4d0';   // crosshair / dash
+const CS='#9b59b6';   // shousai table
+
+function setView(v){
+  currentView=v;
+  document.querySelectorAll('.view-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+v).classList.add('active');
+  updatePreview();
+}
+
+function updatePreview(){
+  const canvas=document.getElementById('preview');
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width, H=canvas.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,W,H);
+
+  const p=getParams();
+  const shape=jibList[currentJib].shape;
+  const gd=readGomuData();
+  const cd=readCutData();
+
+  if(currentView==='all'){
+    draw4View(ctx,p,shape,W,H,gd,cd);
+  } else {
+    drawSingleView(ctx,p,shape,W,H,currentView,gd,cd);
+  }
+
+  ctx.font='bold 10px Segoe UI,sans-serif';
+  ctx.fillStyle='#c8d0dc'; ctx.textAlign='right';
+  let tag=SHAPES[shape].label.toUpperCase()+' — Jiberuko '+(currentJib+1);
+  if(cd.vertical.on) tag+=' (split A/B)';
+  if(cd.diagonal.on) tag+=' · slant';
+  if(cd.geserCenter.on) tag+=' · offset';
+  ctx.fillText(tag,W-10,H-8);
+}
+
+function readGomuData(){
+  return {
+    on: document.getElementById('gomuCheck').checked,
+    range: document.querySelector('input[name=gomuRange]:checked')?.value||'full',
+    jarak: parseFloat(document.getElementById('gomuJarak').value)||10,
+    thickness: parseFloat(document.getElementById('gomuThickness').value)||3,
+    platLuar: document.getElementById('gomuPlatLuar').checked,
+    platLuarVal: parseFloat(document.getElementById('gomuPlatLuarVal').value)||1.5,
+  };
+}
+
+function readCutData(){
+  return {
+    diagonal: {
+      on: document.getElementById('diagCutCheck').checked,
+      heightDiff: (function(v){var n=parseFloat(v);return isNaN(n)?20:n;})(document.getElementById('diagHeightDiff').value),
+      shiftDown: (function(v){var n=parseFloat(v);return isNaN(n)?0:Math.max(n,0);})(document.getElementById('diagShiftDown').value)
+    },
+    vertical: {
+      on: document.getElementById('vertCutCheck').checked,
+      jibCutLengthTop: parseFloat(document.getElementById('vertCutLengthTop').value)||0,
+      jibCutLengthBot: parseFloat(document.getElementById('vertCutLengthBot').value)||0
+    },
+    geserCenter: {
+      on: document.getElementById('geserCenterCheck').checked,
+      offset: parseFloat(document.getElementById('geserCenterVal').value)||0
+    }
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Compute full numeric dimensions (not equations)
+// ─────────────────────────────────────────────────────────────────────
+function getFullDims(p, shape){
+  // Returns full numeric values for top/bottom widths and height
+  let topW, botW, topH, botH; // for non-circular: full width and height
+  if(shape==='circular'){
+    topW = p.R_atas*2;
+    botW = p.R_bawah*2;
+    topH = p.R_atas*2;
+    botH = p.R_bawah*2;
+  } else if(shape==='obround'){
+    topW = p.L1_atas + p.R_atas*2;
+    botW = p.L1_bawah + p.R_bawah*2;
+    topH = p.R_atas*2;
+    botH = p.R_bawah*2;
+  } else { // rounded_sq
+    topW = p.L1_atas + p.R_atas*2;
+    topH = p.L2_atas + p.R_atas*2;
+    botW = p.L1_bawah + p.R_bawah*2;
+    botH = p.L2_bawah + p.R_bawah*2;
+  }
+  return {topW, botW, topH, botH};
+}
+
+// ── 5-panel layout: left=[Top,Front,Bottom]  right=[Side(rotated 90°),Shousai] ──
+function draw4View(ctx,p,shape,W,H,gd,cd){
+  const PAD = 24;
+  const LABEL_H = 16;
+  const GAP = 10;
+
+  const halfW = Math.floor((W - 2*PAD - GAP) / 2);
+  // Left column: 3 equal zones
+  const zoneH = Math.floor((H - PAD*2 - LABEL_H*3 - GAP*2) / 3);
+  // Right: Side view top zone, Shousai fills remainder
+  const shousaiY = PAD + LABEL_H + zoneH + GAP;
+  const shousaiH  = H - shousaiY - PAD;
+
+  const sc = computeUnifiedScale(p, shape, halfW - PAD, zoneH - 8);
+
+  // ── Top view (left row 1) ──
+  {
+    const ox=PAD, oy=PAD;
+    drawZoneLabel(ctx,'平面図 / Top view',ox,oy+10);
+    drawZoneBorder(ctx,ox,oy+LABEL_H,halfW,zoneH);
+    ctx.save(); ctx.translate(ox+halfW/2, oy+LABEL_H+zoneH/2);
+    drawViewWithScale(ctx,'top',p,shape,sc,halfW-16,zoneH-8,gd,true,cd);
+    ctx.restore();
+  }
+
+  // ── Front view / 正面図 (left row 2) ──
+  {
+    const oy=PAD+LABEL_H+zoneH+GAP;
+    const ox=PAD;
+    drawZoneLabel(ctx,'正面図 / Front view',ox,oy+10);
+    drawZoneBorder(ctx,ox,oy+LABEL_H,halfW,zoneH);
+    ctx.save(); ctx.translate(ox+halfW/2, oy+LABEL_H+zoneH/2);
+    drawViewWithScale(ctx,'side',p,shape,sc,halfW-16,zoneH-8,gd,true,cd);
+    ctx.restore();
+  }
+
+  // ── Bottom view / 下面図 (left row 3) ──
+  {
+    const oy=PAD+LABEL_H+zoneH+GAP+LABEL_H+zoneH+GAP;
+    const ox=PAD;
+    drawZoneLabel(ctx,'下面図 / Bottom view',ox,oy+10);
+    drawZoneBorder(ctx,ox,oy+LABEL_H,halfW,zoneH);
+    ctx.save(); ctx.translate(ox+halfW/2, oy+LABEL_H+zoneH/2);
+    drawViewWithScale(ctx,'bottom',p,shape,sc,halfW-16,zoneH-8,gd,true,cd);
+    ctx.restore();
+  }
+
+  // ── Side view / 側面図 (right, top) — rotated 90° CCW: height→horizontal, opening faces left toward top view ──
+  {
+    const ox=PAD+halfW+GAP, oy=PAD;
+    drawZoneLabel(ctx,'側面図 / Side view',ox,oy+10);
+    drawZoneBorder(ctx,ox,oy+LABEL_H,halfW,zoneH);
+    ctx.save();
+    ctx.translate(ox+halfW/2, oy+LABEL_H+zoneH/2);
+    ctx.rotate(-Math.PI/2);  // 90° CCW: height becomes horizontal, opening (top) faces LEFT toward top view
+    drawSideView2(ctx,p,shape,sc,zoneH-16,halfW-16,gd,true,cd);
+    ctx.restore();
+  }
+
+  // ── Shousai table (right, below side view) ──
+  {
+    const ox=PAD+halfW+GAP;
+    drawShousaiTable(ctx,p,shape,gd,ox,shousaiY,halfW,shousaiH);
+  }
+}
+
+function drawZoneLabel(ctx,text,x,y){
+  ctx.font='9px Segoe UI,sans-serif';
+  ctx.fillStyle='#9aabb8'; ctx.textAlign='left';
+  ctx.fillText(text,x,y);
+}
+function drawZoneBorder(ctx,x,y,w,h){
+  ctx.save();
+  ctx.strokeStyle='#eaedf2'; ctx.lineWidth=1; ctx.setLineDash([]);
+  ctx.strokeRect(x,y,w,h);
+  ctx.restore();
+}
+
+// ── Shousai table ──
+function drawShousaiTable(ctx,p,shape,gd,ox,oy,w,h){
+  const t=p.tebal||3.2;
+  ctx.save();
+
+  // Border
+  ctx.strokeStyle='#c8d0dc'; ctx.lineWidth=1; ctx.setLineDash([]);
+  ctx.strokeRect(ox,oy,w,h);
+
+  // Header
+  ctx.fillStyle='#2d3a5e'; ctx.fillRect(ox,oy,w,20);
+  ctx.font='bold 10px Segoe UI,sans-serif'; ctx.fillStyle='#fff'; ctx.textAlign='left';
+  ctx.fillText('詳細 Shousai',ox+8,oy+13);
+
+  // Rows
+  const items=[];
+  items.push({label:'板厚 Thickness', value:`PL-${t}`});
+  if(gd.on){
+    items.push({label:'ゴム Gomu', value:`gomu-${gd.thickness}mm`});
+    if(gd.range==='partial' && gd.platLuar){
+      items.push({label:'外板 Plat luar', value:`PL-${gd.platLuarVal}`});
+    }
+  }
+
+  ctx.font='11px Segoe UI,sans-serif';
+  const rowH=18;
+  items.forEach((item,i)=>{
+    const ry=oy+22+i*rowH;
+    if(i%2===0){ ctx.fillStyle='#f8f9fb'; ctx.fillRect(ox+1,ry,w-2,rowH); }
+    ctx.fillStyle='#718096'; ctx.textAlign='left';
+    ctx.fillText(item.label,ox+10,ry+13);
+    ctx.fillStyle='#1a1a2e'; ctx.textAlign='right';
+    ctx.fillText(item.value,ox+w-10,ry+13);
+  });
+
+  ctx.restore();
+}
+
+// ── Side view 2 / 側面図: perpendicular cross-section (looking along L1 axis) ──
+function drawSideView2(ctx,p,shape,sc,vw,vh,gd,ann,cd){
+  ctx.save();
+  const diag = cd&&cd.diagonal&&cd.diagonal.on ? cd.diagonal : null;
+  const slantPx = diag ? diag.heightDiff*sc : 0;
+  // 下げ量 A (shiftDown): whole cut plane moves down → effective wall height = h - A
+  const shiftD = diag ? (diag.shiftDown||0) : 0;
+  if(shiftD>0) p = Object.assign({}, p, {h: Math.max(p.h - shiftD, 1)});
+  // Note: geserCenter is NOT shown in side view (perpendicular cross-section is symmetric)
+
+  if(shape==='rounded_sq'){
+    const hPx=Math.min(p.h*sc, vh*0.58);
+    // Side view: L2 direction (perpendicular to L1)
+    const wTopY=(p.L2_atas+p.R_atas*2)*sc;
+    const wBotY=(p.L2_bawah+p.R_bawah*2)*sc;
+    const t=p.tebal||1.5; const ts=Math.max(t*sc,2);
+    const yT=-hPx/2, yB=hPx/2;
+
+    if(slantPx>0){
+      // Diagonal cut viewed edge-on: rounded-square rim = rounded-rect band
+      // (straight lines along flat L2 sides, corner arcs of radius R)
+      const Wmm = p.L1_atas + 2*p.R_atas;             // slant runs across this width (front view)
+      const fracU = Wmm>0 ? p.R_atas/Wmm : 0;          // side-vertical upper end fraction
+      const fracL = Wmm>0 ? (p.L1_atas+p.R_atas)/Wmm : 1; // side-vertical lower end fraction
+      const flatHalf = (p.L2_atas/2)*sc;               // half-length of straight rim lines
+      drawSideDiagBodyRSQ(ctx,wTopY,wBotY,yT,yB,slantPx,ts,flatHalf,fracU,fracL);
+      if(gd.on) drawGomuOnSide(ctx,p,sc,wTopY,wBotY,yT+slantPx*fracL,yB,gd,0,0);
+    } else {
+      drawTrapezoidGeser(ctx,-wTopY/2,yT,wTopY,-wBotY/2,yB,wBotY,CM,1.8,[],ts,0);
+      if(gd.on) drawGomuOnSide(ctx,p,sc,wTopY,wBotY,yT,yB,gd,0,0);
+    }
+    drawCenterLine(ctx,0,yT-8,0,yB+8);
+
+    if(ann){
+      const mx=Math.max(wTopY,wBotY)/2;
+      dimLine(ctx,-(mx+22),yT,-(mx+22),yB,`${shiftD>0?'h1':'h'}=${p.h}`,0,true);
+      dimLine(ctx,-wTopY/2,yT-18,wTopY/2,yT-18,`${p.L2_atas+p.R_atas*2}`,0);
+      dimLine(ctx,-wBotY/2,yB+18,wBotY/2,yB+18,`${p.L2_bawah+p.R_bawah*2}`,0);
+    }
+  } else {
+    const hPx=Math.min(p.h*sc, vh*0.6);
+    const t=p.tebal||1.5; const ts=Math.max(t*sc,2);
+    const yT=-hPx/2, yB=hPx/2;
+
+    // Perpendicular cross-section: use R dimension only (short axis of obround)
+    const wTop=p.R_atas*2*sc;
+    const wBot=p.R_bawah*2*sc;
+
+    if(slantPx>0){
+      if(shape==='obround'){
+        // Obround: rim band has short side verticals because the cut edge
+        // spans L1 along the straight sides — narrower arcs than a full ellipse
+        const Wmm = (p.L1_atas||0) + 2*p.R_atas;         // slant runs across this width
+        const fracU = Wmm>0 ? p.R_atas/Wmm : 0.5;
+        const fracL = Wmm>0 ? ((p.L1_atas||0)+p.R_atas)/Wmm : 0.5;
+        drawSideDiagBodyRSQ(ctx,wTop,wBot,yT,yB,slantPx,ts,0,fracU,fracL);
+        if(gd.on) drawGomuOnSide(ctx,p,sc,wTop,wBot,yT+slantPx*fracL,yB,gd,0,0);
+      } else {
+        // Circular: rim = pure ellipse; wall corners both at h - Δh/2
+        drawSideDiagBody(ctx,wTop,wBot,yT,yB,slantPx,ts);
+        if(gd.on) drawGomuOnSide(ctx,p,sc,wTop,wBot,yT+slantPx/2,yB,gd,0,0);
+      }
+    } else {
+      drawTrapezoidGeser(ctx,-wTop/2,yT,wTop,-wBot/2,yB,wBot,CM,1.8,[],ts,0);
+      if(gd.on) drawGomuOnSide(ctx,p,sc,wTop,wBot,yT,yB,gd,0,0);
+    }
+    drawCenterLine(ctx,0,yT-8,0,yB+8);
+
+    if(ann){
+      const mx=Math.max(wTop,wBot)/2;
+      dimLine(ctx,-(mx+22),yT,-(mx+22),yB,`${shiftD>0?'h1':'h'}=${p.h}`,0,true);
+      dimLine(ctx,-wTop/2,yT-18,wTop/2,yT-18,`${p.R_atas*2}`,0);
+      dimLine(ctx,-wBot/2,yB+18,wBot/2,yB+18,`${p.R_bawah*2}`,0);
+    }
+  }
+  ctx.restore();
+}
+
+// ── Side view body with diagonal cut: slanted rim seen edge-on as an ellipse ──
+// Wall corners meet the rim at mid-cut height (yT + slantPx/2 on both sides).
+// Rim ellipse: center (0, yT+slantPx/2), rx = wTop/2, ry = slantPx/2 —
+// upper arc peaks at yT (tall side h), lower arc dips to yT+slantPx (short side h-Δh).
+function drawSideDiagBody(ctx,wTop,wBot,yT,yB,slantPx,ts){
+  const yC = yT + slantPx/2;        // corner height (both sides equal)
+  const rx = wTop/2, ry = slantPx/2;
+  ctx.save();
+
+  // Outer walls + bottom (open at top — rim ellipse closes it)
+  ctx.strokeStyle=CM; ctx.lineWidth=1.8; ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(-wTop/2,yC); ctx.lineTo(-wBot/2,yB);
+  ctx.lineTo(wBot/2,yB);  ctx.lineTo(wTop/2,yC);
+  ctx.stroke();
+
+  // Rim ellipse (cut plane seen edge-on)
+  ctx.beginPath();
+  ctx.ellipse(0,yC,rx,Math.max(ry,0.5),0,0,Math.PI*2);
+  ctx.stroke();
+
+  // Inner walls + bottom (wall thickness, dashed) — open-top like drawTrapezoidGeser
+  if(ts>0){
+    ctx.lineWidth=Math.max(1.8*0.5,0.7);
+    ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.moveTo(-wTop/2+ts,yC); ctx.lineTo(-wBot/2+ts,yB); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-wBot/2+ts,yB); ctx.lineTo(wBot/2-ts,yB);  ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(wBot/2-ts,yB);  ctx.lineTo(wTop/2-ts,yC);  ctx.stroke();
+    ctx.setLineDash([]);
+    // Thickness ticks at the corners
+    ctx.strokeStyle=CT; ctx.lineWidth=1.3;
+    ctx.beginPath(); ctx.moveTo(-wTop/2,yC); ctx.lineTo(-wTop/2+ts,yC); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(wTop/2,yC);  ctx.lineTo(wTop/2-ts,yC);  ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ── Side view body: rounded-square + diagonal cut ──
+// Rim seen edge-on = rounded-rect band (not a full ellipse) because of flat L2 sides:
+//  · upper straight line at yT      (tall-side edge, z = h) spanning ±flatHalf (= L2/2)
+//  · lower straight line at yT+slant (short-side edge, z = h-Δh) spanning ±flatHalf
+//  · short vertical segments at ±wTop/2, from yT+slant·fracU to yT+slant·fracL
+//    (projection of flat front/back sides, whose cut edge spans x∈[-L1/2,+L1/2])
+//  · corner arcs (radius-R region) connecting lines ↔ verticals
+function drawSideDiagBodyRSQ(ctx,wTop,wBot,yT,yB,slantPx,ts,flatHalf,fracU,fracL){
+  const ySideU = yT + slantPx*fracU;   // side vertical: upper end
+  const ySideL = yT + slantPx*fracL;   // side vertical: lower end (walls start here)
+  const yTop = yT, yBot = yT + slantPx;
+  flatHalf = Math.min(Math.max(flatHalf,0), wTop/2);
+  ctx.save();
+
+  // Outer walls + bottom (open at top — rim band closes it)
+  ctx.strokeStyle=CM; ctx.lineWidth=1.8; ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(-wTop/2,ySideL); ctx.lineTo(-wBot/2,yB);
+  ctx.lineTo(wBot/2,yB);      ctx.lineTo(wTop/2,ySideL);
+  ctx.stroke();
+
+  // Rim band: rounded-rect outline
+  ctx.beginPath();
+  ctx.moveTo(-flatHalf,yTop);
+  ctx.lineTo(flatHalf,yTop);                                 // upper straight (L2)
+  ctx.quadraticCurveTo(wTop/2,yTop, wTop/2,ySideU);          // upper-right corner arc
+  ctx.lineTo(wTop/2,ySideL);                                 // right vertical
+  ctx.quadraticCurveTo(wTop/2,yBot, flatHalf,yBot);          // lower-right corner arc
+  ctx.lineTo(-flatHalf,yBot);                                // lower straight (L2)
+  ctx.quadraticCurveTo(-wTop/2,yBot, -wTop/2,ySideL);        // lower-left corner arc
+  ctx.lineTo(-wTop/2,ySideU);                                // left vertical
+  ctx.quadraticCurveTo(-wTop/2,yTop, -flatHalf,yTop);        // upper-left corner arc
+  ctx.closePath();
+  ctx.stroke();
+
+  // Inner walls + bottom (wall thickness, dashed) — open-top
+  if(ts>0){
+    ctx.lineWidth=Math.max(1.8*0.5,0.7);
+    ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.moveTo(-wTop/2+ts,ySideL); ctx.lineTo(-wBot/2+ts,yB); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-wBot/2+ts,yB);     ctx.lineTo(wBot/2-ts,yB);  ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(wBot/2-ts,yB);      ctx.lineTo(wTop/2-ts,ySideL); ctx.stroke();
+    ctx.setLineDash([]);
+    // Thickness ticks at the wall tops
+    ctx.strokeStyle=CT; ctx.lineWidth=1.3;
+    ctx.beginPath(); ctx.moveTo(-wTop/2,ySideL); ctx.lineTo(-wTop/2+ts,ySideL); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(wTop/2,ySideL);  ctx.lineTo(wTop/2-ts,ySideL);  ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ── 3-view single canvas ──
+function drawSingleView(ctx,p,shape,W,H,view,gd,cd){
+  const sc=computeUnifiedScale(p,shape,W-100,H-120);
+  ctx.save();
+  ctx.translate(W/2, H/2);
+  drawViewWithScale(ctx,view,p,shape,sc,W-80,H-80,gd,true,cd);
+  ctx.restore();
+}
+
+function computeUnifiedScale(p,shape,zoneW,zoneH){
+  let footW=1, footH=1;
+  if(shape==='circular'){
+    footW=Math.max(p.R_atas*2, p.R_bawah*2);
+    footH=footW;
+  } else if(shape==='obround'){
+    footW=Math.max(p.L1_atas+p.R_atas*2, p.L1_bawah+p.R_bawah*2);
+    footH=Math.max(p.R_atas*2, p.R_bawah*2);
+  } else {
+    footW=Math.max(p.L1_atas+p.R_atas*2, p.L1_bawah+p.R_bawah*2);
+    footH=Math.max(p.L2_atas+p.R_atas*2, p.L2_bawah+p.R_bawah*2);
+  }
+  const sideH=p.h||1;
+  const scFoot=Math.min((zoneW*0.62)/footW,(zoneH*0.62)/footH);
+  const scSide=Math.min((zoneW*0.62)/footW,(zoneH*0.62)/sideH);
+  return Math.min(scFoot,scSide,2.0);
+}
+
+function drawViewWithScale(ctx,view,p,shape,sc,vw,vh,gd,annotate,cd){
+  if(view==='top')    drawTopView(ctx,p,shape,sc,vw,vh,gd,annotate,cd);
+  else if(view==='side')   drawSideView(ctx,p,shape,sc,vw,vh,gd,annotate,cd);
+  else if(view==='bottom') drawBotView(ctx,p,shape,sc,vw,vh,gd,annotate,cd);
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// TOP VIEW — full numeric dimensions
+// ─────────────────────────────────────────────────────────────────────
+function drawTopView(ctx,p,shape,sc,vw,vh,gd,ann,cd){
+  ctx.save();
+  const t=p.tebal||1.5;
+  const ts=Math.max(t*sc,2);
+  const geser = cd&&cd.geserCenter&&cd.geserCenter.on ? cd.geserCenter.offset : 0;
+  const geserPx = geser*sc;
+  const dims = getFullDims(p,shape);
+
+  if(shape==='circular'){
+    const ro=p.R_atas*sc;
+    ctx.save(); ctx.translate(geserPx,0);
+    drawCircleRing(ctx,0,0,ro,ts,gd,sc);
+    ctx.restore();
+    if(ann){
+      dimRadial(ctx,geserPx,0,ro,`R=${p.R_atas}`,-45);
+      thickLabel(ctx,geserPx+ro+6,0,`t=${t}`);
+    }
+    if(cd&&cd.vertical.on) drawVertCutLineFootprint(ctx,cd.vertical,sc,p.R_atas,p.R_atas,true);
+  } else if(shape==='obround'){
+    const r=p.R_atas*sc, l=p.L1_atas*sc;
+    ctx.save(); ctx.translate(geserPx,0);
+    drawObroundRing(ctx,0,0,r,l,ts,gd,sc);
+    ctx.restore();
+    if(ann){
+      const rw=l/2+r;
+      dimLine(ctx,-rw+geserPx,-r,rw+geserPx,-r,`${dims.topW}`,-18);
+      dimLine(ctx,rw+geserPx,-r,rw+geserPx,r,`${dims.topH}`,18,true);
+      thickLabel(ctx,rw+geserPx+26,0,`t=${t}`);
+    }
+    if(cd&&cd.vertical.on) drawVertCutLineFootprint(ctx,cd.vertical,sc,p.L1_atas/2+p.R_atas,p.R_atas,true);
+  } else {
+    const r=p.R_atas*sc;
+    const w=(p.L1_atas+2*p.R_atas)*sc;
+    const h=(p.L2_atas+2*p.R_atas)*sc;
+    ctx.save(); ctx.translate(geserPx,0);
+    drawRRRing(ctx,-w/2,-h/2,w,h,r,ts,gd,sc);
+    ctx.restore();
+    if(ann){
+      dimLine(ctx,-w/2+geserPx,-(h/2+16),w/2+geserPx,-(h/2+16),`${dims.topW}`,0);
+      dimLine(ctx,w/2+16+geserPx,-h/2,w/2+16+geserPx,h/2,`${dims.topH}`,0,true);
+      dimRadial(ctx,-w/2+r+geserPx,-h/2+r,r,`R=${p.R_atas}`,225);
+      thickLabel(ctx,w/2+geserPx+32,-h/4,`t=${t}`);
+    }
+    if(cd&&cd.vertical.on) drawVertCutLineFootprint(ctx,cd.vertical,sc,(p.L1_atas+2*p.R_atas)/2,(p.L2_atas+2*p.R_atas)/2,true);
+  }
+  drawCross(ctx,0,0,Math.min(vw,vh)*0.42);
+  ctx.restore();
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Vertical cut line helpers (new parameterisation: length from left at top/bot)
+// ─────────────────────────────────────────────────────────────────────
+// Footprint view (top or bottom): cut appears as a vertical line at cutLength from left edge
+function drawVertCutLineFootprint(ctx,vert,sc,halfTopW,halfTopH,isTop){
+  if(!vert.on) return;
+  const cutLen = isTop ? vert.jibCutLengthTop : vert.jibCutLengthBot;
+  const xCut = -halfTopW*sc + cutLen*sc;  // position from left edge
+  const extH = halfTopH*sc + 14;
+  const CC='#9b59b6';
+  ctx.save();
+  ctx.strokeStyle=CC; ctx.lineWidth=1.4; ctx.setLineDash([6,4]);
+  ctx.beginPath(); ctx.moveTo(xCut,-extH); ctx.lineTo(xCut,extH); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.font='10px Segoe UI,sans-serif'; ctx.fillStyle=CC; ctx.textAlign='center';
+  ctx.fillText('A',xCut-8,-extH-8);
+  ctx.fillText('B',xCut+8,-extH-8);
+  ctx.restore();
+}
+// Front view (正面図): cut appears as a diagonal line
+function drawVertCutOnFrontView(ctx,vert,sc,wTop,wBot,yT,yB){
+  if(!vert.on) return;
+  const xcT = -wTop/2 + (vert.jibCutLengthTop||0)*sc;
+  const xcB = -wBot/2 + (vert.jibCutLengthBot||0)*sc;
+  const CC='#9b59b6';
+  ctx.save();
+  ctx.strokeStyle=CC; ctx.lineWidth=1.4; ctx.setLineDash([6,4]);
+  ctx.beginPath(); ctx.moveTo(xcT,yT); ctx.lineTo(xcB,yB); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.font='10px Segoe UI,sans-serif'; ctx.fillStyle=CC; ctx.textAlign='center';
+  ctx.fillText('A',xcT,yT-10);
+  ctx.fillText('B',xcB,yB+14);
+  // Dim annotations
+  if(vert.jibCutLengthTop>0)
+    dimLine(ctx,-wTop/2,yT-28,xcT,yT-28,`${vert.jibCutLengthTop}`,0);
+  if(vert.jibCutLengthBot>0)
+    dimLine(ctx,-wBot/2,yB+32,xcB,yB+32,`${vert.jibCutLengthBot}`,0);
+  ctx.restore();
+}
+// Keep old drawVertCutLine as thin shim (not used in new 4-view but kept for single-view tab)
+function drawVertCutLine(ctx,vert,halfLen,labelA,labelB){
+  if(!vert.on) return;
+  const CC='#9b59b6';
+  const xCut = 0; // fall back to centre if no dimensions given
+  ctx.save();
+  ctx.strokeStyle=CC; ctx.lineWidth=1.4; ctx.setLineDash([6,4]);
+  ctx.beginPath(); ctx.moveTo(xCut,-halfLen); ctx.lineTo(xCut,halfLen); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.font='10px Segoe UI,sans-serif'; ctx.fillStyle=CC; ctx.textAlign='center';
+  ctx.fillText(labelA,xCut,-halfLen-8);
+  ctx.fillText(labelB,xCut, halfLen+12);
+  ctx.restore();
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// BOTTOM VIEW — full numeric dimensions
+// ─────────────────────────────────────────────────────────────────────
+function drawBotView(ctx,p,shape,sc,vw,vh,gd,ann,cd){
+  ctx.save();
+  const Rb=p.R_bawah||p.R_atas;
+  const L1b=p.L1_bawah||p.L1_atas||0;
+  const L2b=p.L2_bawah||p.L2_atas||0;
+  const t=p.tebal||1.5;
+  const ts=Math.max(t*sc,2);
+  const dims = getFullDims(p,shape);
+
+  if(shape==='circular'){
+    const ro=Rb*sc;
+    drawCircleRing(ctx,0,0,ro,ts,gd,sc);
+    if(ann) dimRadial(ctx,0,0,ro,`R=${Rb}`,45);
+    if(cd&&cd.vertical.on) drawVertCutLineFootprint(ctx,cd.vertical,sc,Rb,Rb,false);
+  } else if(shape==='obround'){
+    const r=Rb*sc, l=L1b*sc;
+    drawObroundRing(ctx,0,0,r,l,ts,gd,sc);
+    if(ann){
+      const rw=l/2+r;
+      dimLine(ctx,-rw,-r,rw,-r,`${dims.botW}`,-18);
+      dimLine(ctx,rw,-r,rw,r,`${dims.botH}`,18,true);
+    }
+    if(cd&&cd.vertical.on) drawVertCutLineFootprint(ctx,cd.vertical,sc,L1b/2+Rb,Rb,false);
+  } else {
+    const r=Rb*sc;
+    const w=(L1b+2*Rb)*sc;
+    const h=(L2b+2*Rb)*sc;
+    drawRRRing(ctx,-w/2,-h/2,w,h,r,ts,gd,sc);
+    if(ann){
+      dimLine(ctx,-w/2,-(h/2+16),w/2,-(h/2+16),`${dims.botW}`,0);
+      dimLine(ctx,w/2+16,-h/2,w/2+16,h/2,`${dims.botH}`,0,true);
+    }
+    if(cd&&cd.vertical.on) drawVertCutLineFootprint(ctx,cd.vertical,sc,(L1b+2*Rb)/2,(L2b+2*Rb)/2,false);
+  }
+  drawCross(ctx,0,0,Math.min(vw,vh)*0.42);
+  ctx.restore();
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// FRONT VIEW / 正面図 — trapezoid cross-section
+// ─────────────────────────────────────────────────────────────────────
+function drawSideView(ctx,p,shape,sc,vw,vh,gd,ann,cd){
+  ctx.save();
+  const diag = cd&&cd.diagonal&&cd.diagonal.on ? cd.diagonal : null;
+  const slantPx = diag ? diag.heightDiff*sc : 0;
+  // 下げ量 A (shiftDown): whole cut plane moves down → effective wall height = h - A
+  const shiftD = diag ? (diag.shiftDown||0) : 0;
+  if(shiftD>0) p = Object.assign({}, p, {h: Math.max(p.h - shiftD, 1)});
+  const geser = cd&&cd.geserCenter&&cd.geserCenter.on ? cd.geserCenter.offset : 0;
+  const geserPx = geser*sc;
+  const dims = getFullDims(p,shape);
+
+  if(shape==='rounded_sq'){
+    const hPx=Math.min(p.h*sc, vh*0.58);
+    const wTopX=(p.L1_atas+p.R_atas*2)*sc;
+    const wBotX=(p.L1_bawah+p.R_bawah*2)*sc;
+    const wTopY=(p.L2_atas+p.R_atas*2)*sc;
+    const wBotY=(p.L2_bawah+p.R_bawah*2)*sc;
+    const t=p.tebal||1.5; const ts=Math.max(t*sc,2);
+    const yT=-hPx/2, yB=hPx/2;
+
+    drawTrapezoidGeser(ctx,-wTopX/2+geserPx,yT,wTopX,-wBotX/2,yB,wBotX,CM,1.8,[],ts,slantPx);
+    // Issue 6: DO NOT draw second L2-direction trapezoid (causes spurious dashed lines)
+    drawCenterLine(ctx,geserPx/2,yT-8-slantPx/2,0,yB+8);
+
+    if(gd.on) drawGomuOnSide(ctx,p,sc,wTopX,wBotX,yT,yB,gd,slantPx,geserPx);
+    if(cd&&cd.vertical&&cd.vertical.on) drawVertCutOnFrontView(ctx,cd.vertical,sc,wTopX,wBotX,yT,yB);
+
+    if(ann){
+      const maxW=Math.max(wTopX,wBotX,wTopY,wBotY);
+      dimLine(ctx,-(maxW/2+22),yT,-(maxW/2+22),yB,`${shiftD>0?'h1':'h'}=${p.h}`,0,true);
+      dimLine(ctx,-wTopX/2+geserPx,yT-20,wTopX/2+geserPx,yT-20,`${dims.topW}`,0);
+      dimLine(ctx,-wBotX/2,yB+18,wBotX/2,yB+18,`${dims.botW}`,0);
+      // Extra sub-dims at bottom (R_bawah | L1_bawah | R_bawah)
+      if(p.L1_bawah>0){
+        dimLine(ctx,-wBotX/2,yB+36,(-wBotX/2+(p.R_bawah*sc)),yB+36,`${p.R_bawah}`,0);
+        dimLine(ctx,(-wBotX/2+(p.R_bawah*sc)),yB+36,(wBotX/2-(p.R_bawah*sc)),yB+36,`${p.L1_bawah}`,0);
+        dimLine(ctx,(wBotX/2-(p.R_bawah*sc)),yB+36,wBotX/2,yB+36,`${p.R_bawah}`,0);
+      }
+      thickLabel(ctx, maxW/2+geserPx+10, 0, `t=${t}`);
+      // diagonal cut → right-side height sub-dims (Δh downward from yT)
+      if(diag && diag.heightDiff>0){
+        const xR = wTopX/2+geserPx+20;
+        dimLine(ctx,xR,yT,xR,yT+slantPx,`Δh=${diag.heightDiff}`,0,true);
+        dimLine(ctx,xR,yT+slantPx,xR,yB,`${p.h-diag.heightDiff}`,0,true);
+      }
+      // Issue 3: geser → overhang sub-dims
+      if(geser!==0){
+        const offsetY=yT-38-slantPx;
+        dimLine(ctx,0,offsetY,geserPx,offsetY,`Δx=${geser}`,0);
+        const leftOvhMm  = Math.round(((wTopX-wBotX)/2-geserPx)/sc*10)/10;
+        const rightOvhMm = Math.round(((wTopX-wBotX)/2+geserPx)/sc*10)/10;
+        const subY = yB+52;
+        dimLine(ctx,-wTopX/2+geserPx,subY,-wBotX/2,subY,`${leftOvhMm}`,0);
+        dimLine(ctx,-wBotX/2,subY,wBotX/2,subY,`${dims.botW}`,0);
+        dimLine(ctx,wBotX/2,subY,wTopX/2+geserPx,subY,`${rightOvhMm}`,0);
+      }
+    }
+  } else {
+    const hPx=Math.min(p.h*sc, vh*0.6);
+    const t=p.tebal||1.5; const ts=Math.max(t*sc,2);
+    const yT=-hPx/2, yB=hPx/2;
+
+    let wTop,wBot;
+    if(shape==='circular'){
+      wTop=p.R_atas*2*sc; wBot=p.R_bawah*2*sc;
+    } else {
+      wTop=(p.L1_atas+p.R_atas*2)*sc; wBot=(p.L1_bawah+p.R_bawah*2)*sc;
+    }
+
+    drawTrapezoidGeser(ctx,-wTop/2+geserPx,yT,wTop,-wBot/2,yB,wBot,CM,1.8,[],ts,slantPx);
+    drawCenterLine(ctx,geserPx/2,yT-8-slantPx/2,0,yB+8);
+
+    if(gd.on) drawGomuOnSide(ctx,p,sc,wTop,wBot,yT,yB,gd,slantPx,geserPx);
+    if(cd&&cd.vertical&&cd.vertical.on) drawVertCutOnFrontView(ctx,cd.vertical,sc,wTop,wBot,yT,yB);
+
+    if(ann){
+      const mx=Math.max(wTop,wBot)/2+Math.abs(geserPx)/2;
+      dimLine(ctx,-(mx+22),yT,-(mx+22),yB,`${shiftD>0?'h1':'h'}=${p.h}`,0,true);
+      dimLine(ctx,-wTop/2+geserPx,yT-18,wTop/2+geserPx,yT-18,`${dims.topW}`,0);
+      dimLine(ctx,-wBot/2,yB+18,wBot/2,yB+18,`${dims.botW}`,0);
+      // Extra sub-dims at bottom: R_bawah | L1_bawah | R_bawah (for obround only)
+      if(shape==='obround' && p.L1_bawah>0){
+        dimLine(ctx,-wBot/2,yB+36,(-wBot/2+(p.R_bawah*sc)),yB+36,`${p.R_bawah}`,0);
+        dimLine(ctx,(-wBot/2+(p.R_bawah*sc)),yB+36,(wBot/2-(p.R_bawah*sc)),yB+36,`${p.L1_bawah}`,0);
+        dimLine(ctx,(wBot/2-(p.R_bawah*sc)),yB+36,wBot/2,yB+36,`${p.R_bawah}`,0);
+      }
+      thickLabel(ctx, Math.max(wTop,wBot)/2+geserPx+10, 0, `t=${t}`);
+      // diagonal cut → right-side height sub-dims (Δh downward from yT)
+      if(diag && diag.heightDiff>0){
+        const xR = wTop/2+geserPx+20;
+        dimLine(ctx,xR,yT,xR,yT+slantPx,`Δh=${diag.heightDiff}`,0,true);
+        dimLine(ctx,xR,yT+slantPx,xR,yB,`${p.h-diag.heightDiff}`,0,true);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Trapezoid with geser support (top offset)
+// ─────────────────────────────────────────────────────────────────────
+function drawTrapezoidGeser(ctx,x1t,yT,wT,x1b,yB,wB,color,lw,dash,ts,slantPx){
+  slantPx = slantPx||0;
+  const x2t=x1t+wT, x2b=x1b+wB;
+  const yTL=yT, yTR=yT+slantPx;  // right side is lower (shorter height)
+  ctx.save();
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(x1t,yTL); ctx.lineTo(x2t,yTR);
+  ctx.lineTo(x2b,yB); ctx.lineTo(x1b,yB);
+  ctx.closePath();
+  ctx.strokeStyle=color; ctx.lineWidth=lw;
+  if(dash.length) ctx.setLineDash(dash); else ctx.setLineDash([]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  if(ts>0){
+    const ix1t=x1t+ts, ix2t=x2t-ts;
+    const iyTL=yTL+ts, iyTR=yTR+ts;
+    const ix1b=x1b+ts, ix2b=x2b-ts;
+    // Draw inner shape as open-top (no lid): left wall + bottom + right wall only
+    ctx.strokeStyle=color; ctx.lineWidth=Math.max(lw*0.5,0.7);
+    ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.moveTo(ix1t,iyTL); ctx.lineTo(ix1b,yB); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ix1b,yB);   ctx.lineTo(ix2b,yB); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ix2b,yB);   ctx.lineTo(ix2t,iyTR); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle=CT; ctx.lineWidth=1.3;
+    ctx.beginPath(); ctx.moveTo(x1t,yTL); ctx.lineTo(ix1t,iyTL); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2t,yTR); ctx.lineTo(ix2t,iyTR); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Keep old drawTrapezoid as alias
+function drawTrapezoid(ctx,x1t,yT,wT,x1b,yB,wB,color,lw,dash,ts,slantPx){
+  drawTrapezoidGeser(ctx,x1t,yT,wT,x1b,yB,wB,color,lw,dash,ts,slantPx);
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Gomu on side view — outer strip along walls (visual same as before)
+// ─────────────────────────────────────────────────────────────────────
+function drawGomuOnSide(ctx,p,sc,wTop,wBot,yT,yB,gd,slantPx,geserPx){
+  ctx.save();
+  slantPx=slantPx||0;
+  geserPx=geserPx||0;
+  const gPx=Math.max(gd.thickness*sc,2);
+
+  const x1t=-wTop/2+geserPx, x2t=wTop/2+geserPx;
+  const yTL=yT, yTR=yT+slantPx;  // right side lower (consistent with trapezoid fix)
+  const x1b=-wBot/2, x2b=wBot/2;
+  const slopeL=(x1b-x1t)/(yB-yTL);
+  const slopeR=(x2b-x2t)/(yB-yTR);
+
+  // jarak dari atas measured from each wall's own top corner
+  const jarakPx = gd.range==='partial' ? gd.jarak*sc : 0;
+  const gyStartL = yTL + jarakPx;
+  const gyStartR = yTR + jarakPx;
+
+  // Gomu outer edge: horizontal offset from wall at each start point
+  const x1g=x1t+(gyStartL-yTL)*slopeL - gPx;
+  const x2g=x2t+(gyStartR-yTR)*slopeR + gPx;
+
+  ctx.strokeStyle=CG; ctx.lineWidth=2.2; ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(x1g, gyStartL); ctx.lineTo(x1b-gPx, yB); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x2g, gyStartR); ctx.lineTo(x2b+gPx, yB); ctx.stroke();
+
+  // Dashed junction lines (wall surface → gomu outer edge) at each start level
+  ctx.setLineDash([2,2]); ctx.lineWidth=0.9;
+  ctx.beginPath();ctx.moveTo(x1t+(gyStartL-yTL)*slopeL,gyStartL);ctx.lineTo(x1g,gyStartL);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x2t+(gyStartR-yTR)*slopeR,gyStartR);ctx.lineTo(x2g,gyStartR);ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Plat luar — horizontal offset outside (atas segaris dengan jiberuko)
+  if(gd.range==='partial' && gd.platLuar){
+    const ptsPx=Math.max(gd.platLuarVal*sc,2);
+    const pl1TopX = x1t - ptsPx,       pl1TopY = yTL;   // left outer top
+    const pl1BotX = x1t+(gyStartL-yTL)*slopeL - ptsPx, pl1BotY = gyStartL;  // left outer bottom
+    const pl2TopX = x2t + ptsPx,       pl2TopY = yTR;   // right outer top
+    const pl2BotX = x2t+(gyStartR-yTR)*slopeR + ptsPx, pl2BotY = gyStartR;  // right outer bottom
+
+    ctx.strokeStyle=CT; ctx.lineWidth=1.5; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(pl1TopX,pl1TopY); ctx.lineTo(pl1BotX,pl1BotY); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(pl2TopX,pl2TopY); ctx.lineTo(pl2BotX,pl2BotY); ctx.stroke();
+
+    // Horizontal junction line at each side's gyStart between plat luar outer and gomu outer
+    if(Math.abs(ptsPx - gPx) > 0.5){
+      ctx.strokeStyle=CT; ctx.lineWidth=1;
+      ctx.beginPath(); ctx.moveTo(pl1BotX,gyStartL); ctx.lineTo(x1g,gyStartL); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x2g,gyStartR);     ctx.lineTo(pl2BotX,gyStartR); ctx.stroke();
+    }
+  }
+
+  ctx.restore();
+}
+
+function drawVertCutOnSide(ctx,vert,sc,maxW,yT,yB,slantPx){
+  // Legacy: called from single-view Side tab. Shows a simple vertical dashed line.
+  if(!vert.on) return;
+  ctx.save();
+  const CC='#9b59b6';
+  const halfH=(yB-yT)/2+14;
+  const cyMid=(yT+yB)/2 - (slantPx||0)/2;
+  ctx.strokeStyle=CC; ctx.lineWidth=1.4; ctx.setLineDash([6,4]);
+  ctx.beginPath(); ctx.moveTo(0,cyMid-halfH); ctx.lineTo(0,cyMid+halfH); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.font='10px Segoe UI,sans-serif'; ctx.fillStyle=CC; ctx.textAlign='center';
+  ctx.fillText('A', 0, cyMid-halfH-8);
+  ctx.fillText('B', 0, cyMid+halfH+12);
+  ctx.restore();
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Shape ring helpers
+// ─────────────────────────────────────────────────────────────────────
+function drawCircleRing(ctx,cx,cy,ro,ts,gd,sc){
+  ctx.save();
+  const gomuOn = gd&&gd.on&&sc;
+  // rauser = total (jiberuko + gomu): green ring = outermost at ro, blue jiberuko inset by gomu thickness (1:1 scale)
+  const gPx = gomuOn ? Math.max(gd.thickness*sc,1) : 0;
+  const rJib = ro - gPx;          // blue jiberuko outer
+  const ri=Math.max(rJib-ts,2);   // blue inner (wall thickness)
+
+  if(gomuOn){
+    ctx.beginPath();ctx.arc(cx,cy,ro,0,Math.PI*2);
+    ctx.strokeStyle=CG;ctx.lineWidth=2;ctx.setLineDash([]);ctx.stroke();
+  }
+  ctx.beginPath();ctx.arc(cx,cy,rJib,0,Math.PI*2);
+  ctx.strokeStyle=CM;ctx.lineWidth=1.8;ctx.setLineDash([]);ctx.stroke();
+  ctx.beginPath();ctx.arc(cx,cy,ri,0,Math.PI*2);
+  ctx.strokeStyle=CM;ctx.lineWidth=0.9;ctx.setLineDash([4,3]);ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle=CT;ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.moveTo(cx,cy-rJib);ctx.lineTo(cx,cy-ri);ctx.stroke();
+  ctx.restore();
+}
+
+function drawObroundRing(ctx,cx,cy,r,l,ts,gd,sc){
+  ctx.save();
+  const gomuOn = gd&&gd.on&&sc;
+  const gPx = gomuOn ? Math.max(gd.thickness*sc,1) : 0;
+  const rJib = r - gPx;              // blue jiberuko outer radius
+  const ri=Math.max(rJib-ts,2), li=l;  // li=l: true parallel offset
+
+  if(gomuOn){
+    obroundPath(ctx,cx,cy,r,l);
+    ctx.strokeStyle=CG;ctx.lineWidth=2;ctx.setLineDash([]);ctx.stroke();
+  }
+  obroundPath(ctx,cx,cy,rJib,l);
+  ctx.strokeStyle=CM;ctx.lineWidth=1.8;ctx.setLineDash([]);ctx.stroke();
+  obroundPath(ctx,cx,cy,ri,li);
+  ctx.strokeStyle=CM;ctx.lineWidth=0.9;ctx.setLineDash([4,3]);ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle=CT;ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.moveTo(cx,cy-rJib);ctx.lineTo(cx,cy-ri);ctx.stroke();
+  ctx.restore();
+}
+
+function obroundPath(ctx,cx,cy,r,l){
+  ctx.beginPath();
+  ctx.arc(cx-l/2,cy,r,-Math.PI/2,Math.PI/2,true);
+  ctx.arc(cx+l/2,cy,r,Math.PI/2,-Math.PI/2,true);
+  ctx.closePath();
+}
+
+function drawRRRing(ctx,x,y,w,h,r,ts,gd,sc){
+  r=Math.min(r,w/2,h/2,r);
+  ctx.save();
+  const gomuOn = gd&&gd.on&&sc;
+  const gPx = gomuOn ? Math.max(gd.thickness*sc,1) : 0;
+  // blue jiberuko: inset by gomu thickness
+  const xj=x+gPx, yj=y+gPx, wj=w-gPx*2, hj=h-gPx*2, rj=Math.max(r-gPx,0);
+  const ri=Math.max(rj-ts,2);
+
+  if(gomuOn){
+    rrPath(ctx,x,y,w,h,r);
+    ctx.strokeStyle=CG;ctx.lineWidth=2;ctx.setLineDash([]);ctx.stroke();
+  }
+  rrPath(ctx,xj,yj,wj,hj,rj);
+  ctx.strokeStyle=CM;ctx.lineWidth=1.8;ctx.setLineDash([]);ctx.stroke();
+  rrPath(ctx,xj+ts,yj+ts,wj-ts*2,hj-ts*2,ri);
+  ctx.strokeStyle=CM;ctx.lineWidth=0.9;ctx.setLineDash([4,3]);ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle=CT;ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.moveTo(xj+wj/2,yj);ctx.lineTo(xj+wj/2,yj+ts);ctx.stroke();
+  ctx.restore();
+}
+
+function rrPath(ctx,x,y,w,h,r){
+  r=Math.max(Math.min(r,w/2,h/2),0);
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.lineTo(x+w-r,y);ctx.arcTo(x+w,y,x+w,y+r,r);
+  ctx.lineTo(x+w,y+h-r);ctx.arcTo(x+w,y+h,x+w-r,y+h,r);
+  ctx.lineTo(x+r,y+h);ctx.arcTo(x,y+h,x,y+h-r,r);
+  ctx.lineTo(x,y+r);ctx.arcTo(x,y,x+r,y,r);
+  ctx.closePath();
+}
+
+function drawCenterLine(ctx,x1,y1,x2,y2){
+  ctx.save();
+  ctx.setLineDash([6,4]);ctx.strokeStyle=CX;ctx.lineWidth=0.8;
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+  ctx.restore();
+}
+
+function drawCross(ctx,cx,cy,ext){
+  ctx.save();
+  ctx.setLineDash([3,4]);ctx.strokeStyle=CX;ctx.lineWidth=0.7;
+  ctx.beginPath();ctx.moveTo(cx-ext,cy);ctx.lineTo(cx+ext,cy);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cx,cy-ext);ctx.lineTo(cx,cy+ext);ctx.stroke();
+  ctx.restore();
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Annotation helpers
+// ─────────────────────────────────────────────────────────────────────
+function dimLine(ctx,x1,y1,x2,y2,text,offset,vertical){
+  ctx.save();
+  ctx.strokeStyle=CD;ctx.fillStyle=CD;ctx.lineWidth=0.8;ctx.setLineDash([]);
+  const dx=x2-x1,dy=y2-y1;
+  const len=Math.sqrt(dx*dx+dy*dy)||1;
+  let nx,ny;
+  if(vertical){nx=1;ny=0;}
+  else{nx=-dy/len;ny=dx/len;}
+  const ox=nx*offset,oy=ny*offset;
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x1+ox,y1+oy);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2+ox,y2+oy);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x1+ox,y1+oy);ctx.lineTo(x2+ox,y2+oy);ctx.stroke();
+  const ang=Math.atan2(y2+oy-(y1+oy),x2+ox-(x1+ox));
+  const hs=5;
+  [[x1+ox,y1+oy,ang+Math.PI],[x2+ox,y2+oy,ang]].forEach(([px,py,a])=>{
+    ctx.beginPath();ctx.moveTo(px,py);
+    ctx.lineTo(px+Math.cos(a-.36)*hs,py+Math.sin(a-.36)*hs);
+    ctx.lineTo(px+Math.cos(a+.36)*hs,py+Math.sin(a+.36)*hs);
+    ctx.closePath();ctx.fill();
+  });
+  const mx=(x1+ox+x2+ox)/2,my=(y1+oy+y2+oy)/2;
+  ctx.font='9px Segoe UI,sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  const tw=ctx.measureText(text).width;
+  ctx.fillStyle='rgba(255,255,255,0.88)';ctx.fillRect(mx-tw/2-3,my-6,tw+6,13);
+  ctx.fillStyle=CD;ctx.fillText(text,mx,my);
+  ctx.restore();
+}
+
+function dimRadial(ctx,cx,cy,r,text,angleDeg){
+  ctx.save();
+  const a=angleDeg*Math.PI/180;
+  const ex=cx+Math.cos(a)*r, ey=cy+Math.sin(a)*r;
+  ctx.strokeStyle=CD;ctx.fillStyle=CD;ctx.lineWidth=0.8;ctx.setLineDash([3,3]);
+  ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(ex,ey);ctx.stroke();
+  ctx.setLineDash([]);
+  const lx=ex+Math.cos(a)*8, ly=ey+Math.sin(a)*8;
+  ctx.font='9px Segoe UI,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  const tw=ctx.measureText(text).width;
+  ctx.fillStyle='rgba(255,255,255,0.88)';ctx.fillRect(lx-tw/2-2,ly-6,tw+4,12);
+  ctx.fillStyle=CD;ctx.fillText(text,lx,ly);
+  ctx.restore();
+}
+
+function thickLabel(ctx,x,y,text){
+  ctx.save();
+  ctx.font='9px Segoe UI,sans-serif';ctx.fillStyle=CT;ctx.textAlign='left';
+  ctx.fillText(text,x+2,y);
+  ctx.restore();
+}
+
+// ═══════════════════════════════════════════════════════
+// EXPORT
+// ═══════════════════════════════════════════════════════
+function triggerExportExcel(){
+  const req=document.getElementById('requesterName').value.trim();
+  const prj=document.getElementById('projectName').value.trim();
+  if(!req||!prj){
+    document.getElementById('modalRequester').value=req;
+    document.getElementById('modalProject').value=prj;
+    document.getElementById('nameModal').classList.add('open');
+  } else {
+    doExportExcel(req,prj);
+  }
+}
+function closeModal(){document.getElementById('nameModal').classList.remove('open');}
+function confirmModal(){
+  const req=document.getElementById('modalRequester').value.trim();
+  const prj=document.getElementById('modalProject').value.trim();
+  if(!req||!prj){alert('Isi dulu nama dan proyek!');return;}
+  document.getElementById('requesterName').value=req;
+  document.getElementById('projectName').value=prj;
+  closeModal(); doExportExcel(req,prj);
+}
+
+// ── Excel export per-shape with proper column order from template ──
+function doExportExcel(req,prj){
+  try {
+    saveCurrentJib();
+    const toExport=[];
+    jibList.forEach((j,i)=>{
+      const chk=document.getElementById('expChk'+i);
+      if(chk&&chk.checked) toExport.push({j,i});
+    });
+    if(!toExport.length){alert('Pilih minimal satu jiberuko!');return;}
+
+  const wb=XLSX.utils.book_new();
+
+  const groups={circular:[],obround:[],rounded_sq:[]};
+  toExport.forEach(({j,i})=>groups[j.shape].push({j,i}));
+
+  // ── Column headers per shape (mirrors buildShapeSheet header rows) ──
+  const COLS={
+    circular:[
+      'in_jib_height@Plane_cir_jib_top','in_jib_bot radius@Sketch_cir_jib_bot',
+      'in_jib_top radius@Sketch_cir_jib_top','in_jib_center distance@Sketch_cir_jib_top',
+      'in_gom_thickness@Sheet-Metal_cir gom','in_outer_thickness@Sheet-Metal_cir out',
+      'in_gom cut (jib ori)_distance@Plane_gom cut (jib original)',
+      'in_jib cut(ft jib cut)_height1@Sketch_jib cut',
+      'in_jib cut(ft jib cut)_height2@Sketch_jib cut',
+      'in_gom cut (ft jib cut)_distance@Plane_gom cut reference'
+    ],
+    obround:[
+      'in_jib_height@Plane_obr_jib_top','in_jib_bot radius@Sketch_obr_jib_bot',
+      'in_jib_bot length@Sketch_obr_jib_bot','in_jib_top length@Sketch_obr_jib_top',
+      'in_jib_top radius@Sketch_obr_jib_top','in_jib_center distance@Sketch_obr_jib_top',
+      'in_jib cut(ft jib cut)_height1@Sketch_jib cut reference',
+      'in_jib cut(ft jib cut)_height2@Sketch_jib cut reference',
+      'in_jib cut(ft jib cut)_length bot@Sketch_jib cut reference',
+      'in_jib cut(ft jib cut)_length top@Sketch_jib cut reference',
+      'in_gom_thickness@Sheet-Metal_obr gom',
+      'in_gom cut (jib ori)_distance@Plane_gom cut (jib original)',
+      'in_gom cut (ft jib cut)_distance@Plane_gom cut',
+      'in_outer_thickness@Sheet-Metal_obr out'
+    ],
+    rounded_sq:[
+      'in_jib_height@Plane_rsq_jib_top','in_jib_bot length2@Sketch_rsq_jib_bot',
+      'in_jib_bot radius@Sketch_rsq_jib_bot','in_jib_bot length1@Sketch_rsq_jib_bot',
+      'in_jib_top length2@Sketch_rsq_jib_top','in_jib_top length1@Sketch_rsq_jib_top',
+      'in_jib_top radius@Sketch_rsq_jib_top','in_jib_center distance@Sketch_rsq_jib_top',
+      'in_gom_thickness@Sheet-Metal_rsq gom',
+      'in_jib cut(ft jib cut)_height1@Sketch_jib cut',
+      'in_jib cut(ft jib cut)_height2@Sketch_jib cut',
+      'in_jib cut(ft jib cut)_length top@Sketch_jib cut',
+      'in_jib cut(ft jib cut)_length bot@Sketch_jib cut',
+      'in_gom cut (jib ori)_distance@Plane_gom cut (jib original)',
+      'in_gom cut (ft jib cut)_distance@Plane_gom cut',
+      'in_outer_thickness@Sheet-Metal__rsq out'
+    ]
+  };
+
+  // ── Build per-jib data row (same logic as buildShapeSheet) ──
+  function jibDataRow(shape, j, i){
+    const p=j.params||{}, gd=j.gomuData||{}, cuts=j.cuts||defaultCutState();
+    const hasGomu=j.gomu, hasGomuPartial=hasGomu&&gd.range==='partial';
+    const hasDiag=cuts.diagonal&&cuts.diagonal.on, hasVert=cuts.vertical&&cuts.vertical.on;
+    const heightDiff=cuts.diagonal?cuts.diagonal.heightDiff:0;
+    const geserVal=(cuts.geserCenter&&cuts.geserCenter.on)?cuts.geserCenter.offset:0;
+    const h=p.h||0;
+    let h1='-',h2='-';
+    const shiftD=(hasDiag&&cuts.diagonal.shiftDown)||0;
+    if(hasDiag){h1=h-shiftD;h2=h-shiftD-(heightDiff||0);}  // 下げ量A: both sides reduced; h2 = h - A - Δh
+    let lTop='-',lBot='-';
+    if(hasVert){lTop=cuts.vertical.jibCutLengthTop||'-';lBot=cuts.vertical.jibCutLengthBot||'-';}
+    const gomOri=(hasGomu&&hasGomuPartial&&!gd.platLuar&&!hasDiag)?(gd.jarak||'-'):'-';
+    const gomFt=(hasGomu&&hasGomuPartial&&gd.platLuar&&!hasDiag)?(gd.jarak||'-'):'-';
+    let desc=`  Jiberuko ${i+1}`;
+    if(hasGomu) desc+=' + Gomu';
+    if(hasGomuPartial&&gd.platLuar) desc+=' + Plat Luar';
+    if(hasDiag) desc+=' + Diagonal Cut';
+    if(cuts.geserCenter&&cuts.geserCenter.on) desc+=' + Center Geser';
+    if(hasVert) desc+=' + Vertical Cut';
+
+    // R excel = R - deduction (gomu or platLuar, whichever is thicker)
+    const gomuThick=hasGomu?(gd.thickness||0):0;
+    const platThick=hasGomuPartial&&gd.platLuar?(gd.platLuarVal||0):0;
+    const ded=hasGomu?Math.max(gomuThick,platThick):0;
+    const rAtasEx=hasGomu?(p.R_atas||0)-ded:(p.R_atas||'-');
+    const rBawahEx=hasGomu?(p.R_bawah||0)-ded:(p.R_bawah||'-');
+
+    if(shape==='circular') return [desc,h,rBawahEx,rAtasEx,geserVal||'-',
+      hasGomu?(gd.thickness||3):'-',hasGomuPartial&&gd.platLuar?(gd.platLuarVal||1.5):'-',
+      gomOri,h1,h2,gomFt];
+    if(shape==='obround') return [desc,h,rBawahEx,p.L1_bawah||'-',p.L1_atas||'-',
+      rAtasEx,geserVal||'-',h1,h2,lBot,lTop,
+      hasGomu?(gd.thickness||3):'-',gomOri,gomFt,
+      hasGomuPartial&&gd.platLuar?(gd.platLuarVal||1.5):'-'];
+    // rounded_sq — L2 values exported as half; R deducted by gomu
+    return [desc,h,
+      p.L2_bawah ? p.L2_bawah/2 : '-', rBawahEx, p.L1_bawah||'-',
+      p.L2_atas  ? p.L2_atas/2  : '-', p.L1_atas||'-', rAtasEx,
+      geserVal||'-',
+      hasGomu?(gd.thickness||3):'-',h1,h2,lTop,lBot,gomOri,gomFt,
+      hasGomuPartial&&gd.platLuar?(gd.platLuarVal||1.5):'-'];
+  }
+
+  // ── Summary sheet ──
+  const summaryRows=[];
+  summaryRows.push(['【ジベル仔展開】 Jiberuko Tenkai Request']);
+  summaryRows.push(['ジベル仔展開依頼']);
+  summaryRows.push([`Requester: ${req}`, '', `Project: ${prj}`]);
+
+  ['circular','obround','rounded_sq'].forEach(sh=>{
+    if(!groups[sh].length) return;
+    // Shape header row: first cell = "Shape: Label" + feature flags, rest = column headers
+    const shapeFeatures = groups[sh].map(({j})=>{
+      const gd=j.gomuData||{}; const cuts=j.cuts||defaultCutState();
+      const tags=[];
+      if(j.gomu){ tags.push(gd.range==='partial'?'Gomu Half':'Gomu Full'); }
+      if(j.gomu&&j.gomuData&&j.gomuData.platLuar) tags.push('Plat Luar');
+      if(cuts.geserCenter&&cuts.geserCenter.on) tags.push('Center Geser');
+      return tags;
+    }).flat().filter((v,i,a)=>a.indexOf(v)===i);
+    const shapeLabel = `Shape: ${SHAPES[sh].label}${shapeFeatures.length?' + '+shapeFeatures.join(' + '):''}`;
+    summaryRows.push([shapeLabel, ...COLS[sh]]);
+    groups[sh].forEach(({j,i})=>summaryRows.push(jibDataRow(sh,j,i)));
+  });
+
+  const coverWs=XLSX.utils.aoa_to_sheet(summaryRows);
+  coverWs['!cols']=[{wch:44},...Array(20).fill({wch:16})];
+  XLSX.utils.book_append_sheet(wb,coverWs,'Summary');
+
+  // ── Per-shape detail sheets ──
+  ['circular','obround','rounded_sq'].forEach(sh=>{
+    if(!groups[sh].length)return;
+    const sheetRows=buildShapeSheet(sh, groups[sh], req, prj);
+    const ws=XLSX.utils.aoa_to_sheet(sheetRows);
+    ws['!cols']=Array(30).fill({wch:16});
+    ws['!cols'][0]={wch:28};
+    XLSX.utils.book_append_sheet(wb,ws,SHAPES[sh].label);
+  });
+
+  XLSX.writeFile(wb,`【ジベル仔展開】${req}_${prj}.xlsx`);
+
+  } catch(err) {
+    console.error('Export error:', err);
+    alert('Export gagal: ' + (err && err.message ? err.message : String(err)));
+  }
+}
+
+function buildShapeSheet(shape, items, req, prj){
+  const rows=[];
+
+  if(shape==='circular'){
+    // Template columns: Design table row + header row + data rows
+    // in_jib_height | in_jib_bot radius | in_jib_top radius | in_jib_center distance |
+    // in_gom_thickness | in_outer_thickness | in_gom cut(jib ori)_distance | in_jib cut h1 | in_jib cut h2 | in_gom cut(ft jib cut)_distance
+    rows.push(['Design Table for: Jiberuko_Circular']);
+    rows.push([
+      '',
+      'in_jib_height@Plane_cir_jib_top',
+      'in_jib_bot radius@Sketch_cir_jib_bot',
+      'in_jib_top radius@Sketch_cir_jib_top',
+      'in_jib_center distance@Sketch_cir_jib_top',
+      'in_gom_thickness@Sheet-Metal_cir gom',
+      'in_outer_thickness@Sheet-Metal_cir out',
+      'in_gom cut (jib ori)_distance@Plane_gom cut (jib original)',
+      'in_jib cut(ft jib cut)_height1@Sketch_jib cut',
+      'in_jib cut(ft jib cut)_height2@Sketch_jib cut',
+      'in_gom cut (ft jib cut)_distance@Plane_gom cut reference'
+    ]);
+
+    items.forEach(({j,i})=>{
+      const p=j.params||{}; const gd=j.gomuData||{}; const cuts=j.cuts||defaultCutState();
+      const hasGomu=j.gomu;
+      const hasGomuPartial=hasGomu&&gd.range==='partial';
+      const hasDiag=cuts.diagonal&&cuts.diagonal.on;
+      const hasVert=cuts.vertical&&cuts.vertical.on;
+      const heightDiff=cuts.diagonal?cuts.diagonal.heightDiff:0;
+
+      const geserVal = (cuts.geserCenter&&cuts.geserCenter.on) ? cuts.geserCenter.offset : 0;
+
+      const h=p.h||0;
+      // h1 = full height (left/taller side), h2 = h - Δh (right/shorter side)
+      let jibCutH1='-', jibCutH2='-';
+      const shiftD=(hasDiag&&cuts.diagonal.shiftDown)||0;
+      if(hasDiag){ jibCutH1=h-shiftD; jibCutH2=h-shiftD-(heightDiff||0); }
+
+      // R excel = R - deduction
+      const gomuThick=hasGomu?(gd.thickness||0):0;
+      const platThick=hasGomuPartial&&gd.platLuar?(gd.platLuarVal||0):0;
+      const ded=hasGomu?Math.max(gomuThick,platThick):0;
+      const rAtasEx=hasGomu?(p.R_atas||0)-ded:(p.R_atas||'-');
+      const rBawahEx=hasGomu?(p.R_bawah||0)-ded:(p.R_bawah||'-');
+
+      // gomu cut distance: jib-ori gets jarak when gomu-partial + no-platLuar + no-diag
+      const gomCutJibOri = (hasGomu&&hasGomuPartial&&!gd.platLuar&&!hasDiag) ? (gd.jarak||'-') : '-';
+      const gomCutFtJibCut = (hasGomu&&hasGomuPartial&&gd.platLuar&&!hasDiag) ? (gd.jarak||'-') : '-';
+
+      const labelJibOri=`Jiberuko ${i+1}+${hasGomu?'Gomu+':''}${(hasGomuPartial&&gd.platLuar)?'Outer_':'' }Jib Ori`;
+      const labelJibCut=`Jiberuko ${i+1}+${hasGomu?'Gomu+':''}${(hasGomuPartial&&gd.platLuar)?'Outer_':''}Jib Cut`;
+
+      // Jib Ori row
+      rows.push([
+        labelJibOri,
+        h, rBawahEx, rAtasEx, geserVal||'-',
+        hasGomu?(gd.thickness||3):'-',
+        hasGomuPartial&&gd.platLuar ? (gd.platLuarVal||1.5) : '-',
+        gomCutJibOri, jibCutH1, jibCutH2, '-'
+      ]);
+      // Jib Cut row: only when vertical cut is active
+      if(hasVert){
+        rows.push([
+          labelJibCut,
+          h, rBawahEx, rAtasEx, geserVal||'-',
+          hasGomu?(gd.thickness||3):'-',
+          hasGomuPartial&&gd.platLuar ? (gd.platLuarVal||1.5) : '-',
+          '-', jibCutH1, jibCutH2, gomCutFtJibCut
+        ]);
+      }
+      rows.push(['']);
+    });
+
+    rows.push(['']);
+    rows.push(['','','','','','','','kalau ga dipotong samsek']);
+    rows.push(['','','','','','','','','','','jarak gomu kalau jiberuko dipotong']);
+
+  } else if(shape==='obround'){
+    rows.push(['Design Table for: Jiberuko_Obround']);
+    rows.push([
+      '',
+      'in_jib_height@Plane_obr_jib_top',
+      'in_jib_bot radius@Sketch_obr_jib_bot',
+      'in_jib_bot length@Sketch_obr_jib_bot',
+      'in_jib_top length@Sketch_obr_jib_top',
+      'in_jib_top radius@Sketch_obr_jib_top',
+      'in_jib_center distance@Sketch_obr_jib_top',
+      'in_jib cut(ft jib cut)_height1@Sketch_jib cut reference',
+      'in_jib cut(ft jib cut)_height2@Sketch_jib cut reference',
+      'in_jib cut(ft jib cut)_length bot@Sketch_jib cut reference',
+      'in_jib cut(ft jib cut)_length top@Sketch_jib cut reference',
+      'in_gom_thickness@Sheet-Metal_obr gom',
+      'in_gom cut (jib ori)_distance@Plane_gom cut (jib original)',
+      'in_gom cut (ft jib cut)_distance@Plane_gom cut',
+      'in_outer_thickness@Sheet-Metal_obr out'
+    ]);
+
+    items.forEach(({j,i})=>{
+      const p=j.params||{}; const gd=j.gomuData||{}; const cuts=j.cuts||defaultCutState();
+      const hasGomu=j.gomu;
+      const hasGomuPartial=hasGomu&&gd.range==='partial';
+      const hasDiag=cuts.diagonal&&cuts.diagonal.on;
+      const hasVert=cuts.vertical&&cuts.vertical.on;
+      const geserVal = (cuts.geserCenter&&cuts.geserCenter.on) ? cuts.geserCenter.offset : 0;
+      const h=p.h||0;
+      const heightDiff=cuts.diagonal?cuts.diagonal.heightDiff:0;
+
+      // h1 = full height, h2 = h - Δh (right/shorter side)
+      let jibCutH1='-',jibCutH2='-';
+      const shiftD=(hasDiag&&cuts.diagonal.shiftDown)||0;
+      if(hasDiag){ jibCutH1=h-shiftD; jibCutH2=h-shiftD-(heightDiff||0); }
+      // jib cut lengths from vertical cut parameters
+      let jibCutLBot='-',jibCutLTop='-';
+      if(hasVert){
+        jibCutLBot=cuts.vertical.jibCutLengthBot||'-';
+        jibCutLTop=cuts.vertical.jibCutLengthTop||'-';
+      }
+      const gomCutJibOri=(hasGomu&&hasGomuPartial&&!gd.platLuar&&!hasDiag)?(gd.jarak||'-'):'-';
+      const gomCutFtJibCut=(hasGomu&&hasGomuPartial&&gd.platLuar&&!hasDiag)?(gd.jarak||'-'):'-';
+
+      // R excel = R - deduction
+      const gomuThick=hasGomu?(gd.thickness||0):0;
+      const platThick=hasGomuPartial&&gd.platLuar?(gd.platLuarVal||0):0;
+      const ded=hasGomu?Math.max(gomuThick,platThick):0;
+      const rAtasEx=hasGomu?(p.R_atas||0)-ded:(p.R_atas||'-');
+      const rBawahEx=hasGomu?(p.R_bawah||0)-ded:(p.R_bawah||'-');
+
+      const baseLabel=`Jiberuko ${i+1}+${hasGomu?'Gomu+':''}${(hasGomuPartial&&gd.platLuar)?'Outer_':''}`;
+      rows.push([
+        baseLabel+'Jib Ori',
+        h,rBawahEx,p.L1_bawah||'-',p.L1_atas||'-',rAtasEx,geserVal||'-',
+        jibCutH1,jibCutH2,jibCutLBot,jibCutLTop,
+        hasGomu?(gd.thickness||3):'-',
+        gomCutJibOri, '-',
+        hasGomuPartial&&gd.platLuar?(gd.platLuarVal||1.5):'-'
+      ]);
+      if(hasVert){
+        rows.push([
+          baseLabel+'Jib Cut',
+          h,rBawahEx,p.L1_bawah||'-',p.L1_atas||'-',rAtasEx,geserVal||'-',
+          jibCutH1,jibCutH2,jibCutLBot,jibCutLTop,
+          hasGomu?(gd.thickness||3):'-',
+          '-', gomCutFtJibCut,
+          hasGomuPartial&&gd.platLuar?(gd.platLuarVal||1.5):'-'
+        ]);
+      }
+      rows.push(['']);
+    });
+
+  } else { // rounded_sq
+    rows.push(['Design Table for: Jiberuko_Round Square']);
+    rows.push([
+      '',
+      'in_jib_height@Plane_rsq_jib_top',
+      'in_jib_bot length2@Sketch_rsq_jib_bot',
+      'in_jib_bot radius@Sketch_rsq_jib_bot',
+      'in_jib_bot length1@Sketch_rsq_jib_bot',
+      'in_jib_top length2@Sketch_rsq_jib_top',
+      'in_jib_top length1@Sketch_rsq_jib_top',
+      'in_jib_top radius@Sketch_rsq_jib_top',
+      'in_jib_center distance@Sketch_rsq_jib_top',
+      'in_gom_thickness@Sheet-Metal_rsq gom',
+      'in_jib cut(ft jib cut)_height1@Sketch_jib cut',
+      'in_jib cut(ft jib cut)_height2@Sketch_jib cut',
+      'in_jib cut(ft jib cut)_length top@Sketch_jib cut',
+      'in_jib cut(ft jib cut)_length bot@Sketch_jib cut',
+      'in_gom cut (jib ori)_distance@Plane_gom cut (jib original)',
+      'in_gom cut (ft jib cut)_distance@Plane_gom cut',
+      'in_outer_thickness@Sheet-Metal__rsq out'
+    ]);
+
+    items.forEach(({j,i})=>{
+      const p=j.params||{}; const gd=j.gomuData||{}; const cuts=j.cuts||defaultCutState();
+      const hasGomu=j.gomu;
+      const hasGomuPartial=hasGomu&&gd.range==='partial';
+      const hasDiag=cuts.diagonal&&cuts.diagonal.on;
+      const hasVert=cuts.vertical&&cuts.vertical.on;
+      const heightDiff=cuts.diagonal?cuts.diagonal.heightDiff:0;
+      const geserVal = (cuts.geserCenter&&cuts.geserCenter.on) ? cuts.geserCenter.offset : 0;
+      const h=p.h||0;
+
+      // h1 = full height, h2 = h - Δh (right/shorter side)
+      let jibCutH1='-',jibCutH2='-';
+      const shiftD=(hasDiag&&cuts.diagonal.shiftDown)||0;
+      if(hasDiag){ jibCutH1=h-shiftD; jibCutH2=h-shiftD-(heightDiff||0); }
+      // jib cut lengths from vertical cut
+      let jibCutLTop='-',jibCutLBot='-';
+      if(hasVert){
+        jibCutLTop=cuts.vertical.jibCutLengthTop||'-';
+        jibCutLBot=cuts.vertical.jibCutLengthBot||'-';
+      }
+      const gomCutJibOri=(hasGomu&&hasGomuPartial&&!gd.platLuar&&!hasDiag)?(gd.jarak||'-'):'-';
+      const gomCutFtJibCut=(hasGomu&&hasGomuPartial&&gd.platLuar&&!hasDiag)?(gd.jarak||'-'):'-';
+
+      // R excel = R - deduction (L1, L2 unchanged)
+      const gomuThick=hasGomu?(gd.thickness||0):0;
+      const platThick=hasGomuPartial&&gd.platLuar?(gd.platLuarVal||0):0;
+      const ded=hasGomu?Math.max(gomuThick,platThick):0;
+      const rAtasEx=hasGomu?(p.R_atas||0)-ded:(p.R_atas||'-');
+      const rBawahEx=hasGomu?(p.R_bawah||0)-ded:(p.R_bawah||'-');
+
+      const baseLabel=`Jiberuko ${i+1}+${hasGomu?'Gomu+':''}${(hasGomuPartial&&gd.platLuar)?'Outer_':''}`;
+      rows.push([
+        baseLabel+'Jib Ori',
+        h,
+        p.L2_bawah ? p.L2_bawah/2 : '-', rBawahEx, p.L1_bawah||'-',
+        p.L2_atas  ? p.L2_atas/2  : '-', p.L1_atas||'-', rAtasEx,
+        geserVal||'-',
+        hasGomu?(gd.thickness||3):'-',
+        jibCutH1,jibCutH2,jibCutLTop,jibCutLBot,
+        gomCutJibOri, '-',
+        hasGomuPartial&&gd.platLuar?(gd.platLuarVal||1.5):'-'
+      ]);
+      if(hasVert){
+        rows.push([
+          baseLabel+'Jib Cut',
+          h,
+          p.L2_bawah ? p.L2_bawah/2 : '-', rBawahEx, p.L1_bawah||'-',
+          p.L2_atas  ? p.L2_atas/2  : '-', p.L1_atas||'-', rAtasEx,
+          geserVal||'-',
+          hasGomu?(gd.thickness||3):'-',
+          jibCutH1,jibCutH2,jibCutLTop,jibCutLBot,
+          '-', gomCutFtJibCut,
+          hasGomuPartial&&gd.platLuar?(gd.platLuarVal||1.5):'-'
+        ]);
+      }
+      rows.push(['']);
+    });
+  }
+
+  return rows;
+}
+
+function exportPNG(){
+  const req=document.getElementById('requesterName').value.trim()||'preview';
+  const prj=document.getElementById('projectName').value.trim()||'jiberuko';
+  const cv=document.getElementById('preview');
+  const a=document.createElement('a');
+  a.download=`jiberuko_${jibList[currentJib].shape}_${req}_${prj}.png`;
+  a.href=cv.toDataURL('image/png');
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+renderTabsRow();
+renderParams();
+updatePreview();
+</script>
+</body>
+</html>
