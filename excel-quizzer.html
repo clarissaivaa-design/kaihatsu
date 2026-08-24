@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Excel Quizzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+1+Code:wght@400;500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+<style>
+/* ============================================================
+   TOKENS
+   ============================================================ */
+:root{
+  --paper:      #F1F5F2;
+  --card:       #FFFFFF;
+  --grid-fine:  #DDE7E1;
+  --grid-bold:  #C4D5CC;
+  --ink:        #16263D;
+  --ink-2:      #4A5D75;
+  --ink-3:      #8A9CAC;
+  --shu:        #D6452C;
+  --shu-soft:   #FBE7E2;
+  --midori:     #2C6B4E;
+  --midori-soft:#E1EFE7;
+
+  --mono: 'M PLUS 1 Code', ui-monospace, SFMono-Regular, Consolas, monospace;
+  --sans: 'Zen Kaku Gothic New', 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', system-ui, sans-serif;
+
+  --step: clamp(14px, 2.2vw, 22px);
+}
+
+*{ box-sizing:border-box; margin:0; padding:0; }
+html,body{ height:100%; }
+
+body{
+  font-family:var(--sans); color:var(--ink);
+  background-color:var(--paper);
+  background-image:
+    repeating-linear-gradient(0deg,  var(--grid-fine) 0 1px, transparent 1px 8px),
+    repeating-linear-gradient(90deg, var(--grid-fine) 0 1px, transparent 1px 8px),
+    repeating-linear-gradient(0deg,  var(--grid-bold) 0 1px, transparent 1px 40px),
+    repeating-linear-gradient(90deg, var(--grid-bold) 0 1px, transparent 1px 40px);
+  -webkit-font-smoothing:antialiased; line-height:1.5;
+}
+
+/* ============================================================
+   TOP RAIL
+   ============================================================ */
+.rail{
+  display:flex; align-items:center; gap:14px; padding:12px var(--step);
+  border-bottom:1px solid var(--grid-bold);
+  background:rgba(241,245,242,.92); backdrop-filter:blur(6px);
+  position:sticky; top:0; z-index:20; flex-wrap:wrap;
+}
+.rail-mark{ font-family:var(--mono); font-weight:700; font-size:13px; letter-spacing:.14em; text-transform:uppercase; }
+.rail-mark b{ color:var(--shu); }
+.rail-status{ font-family:var(--mono); font-size:11.5px; color:var(--ink-3); margin-left:auto; letter-spacing:.04em; }
+
+/* ============================================================
+   SCREENS
+   ============================================================ */
+main{ max-width:860px; margin:0 auto; padding:var(--step) var(--step) 80px; }
+.screen{ display:none; }
+.screen.is-on{ display:block; animation:rise .34s cubic-bezier(.2,.7,.3,1) both; }
+@keyframes rise{ from{ opacity:0; transform:translateY(10px);} to{ opacity:1; transform:none;} }
+
+/* ============================================================
+   SETUP
+   ============================================================ */
+.lede{ margin:22px 0 26px; max-width:54ch; }
+.lede h1{ font-size:clamp(28px,5.2vw,42px); font-weight:900; line-height:1.12; letter-spacing:-.02em; margin-bottom:10px; }
+.lede h1 em{ font-style:normal; color:var(--shu); }
+.lede p{ color:var(--ink-2); font-size:15px; }
+
+.step{
+  background:var(--card); border:1px solid var(--grid-bold);
+  padding:18px; margin-bottom:14px; position:relative; transition:opacity .25s;
+}
+.step[data-locked="1"]{ opacity:.42; pointer-events:none; }
+.step[data-hide="1"]{ display:none; }
+.step-head{ display:flex; align-items:baseline; gap:10px; margin-bottom:14px; flex-wrap:wrap; }
+.step-ref{ font-family:var(--mono); font-size:11px; font-weight:700; color:var(--ink-3); letter-spacing:.1em; }
+.step-title{ font-size:15px; font-weight:700; letter-spacing:-.01em; }
+.step-note{ font-size:12px; color:var(--ink-3); margin-left:auto; font-family:var(--mono); }
+.step-sub{ font-size:12.5px; color:var(--ink-3); margin:-6px 0 12px; }
+
+/* Drop zone — empty and loaded are visibly different states */
+.drop{
+  border:2px dashed var(--grid-bold); padding:26px 18px; text-align:center;
+  cursor:pointer; transition:border-color .18s, background .18s;
+}
+.drop:hover, .drop.is-hot{ border-color:var(--shu); background:var(--shu-soft); }
+.drop.loaded{ border-style:solid; border-color:var(--midori); background:var(--midori-soft); }
+.drop.loaded:hover{ border-color:var(--midori); background:var(--midori-soft); }
+.drop-main{ font-weight:700; font-size:15px; margin-bottom:4px; word-break:break-all; }
+.drop.loaded .drop-main{ color:var(--midori); font-size:17px; }
+.drop-sub{ font-size:12.5px; color:var(--ink-3); font-family:var(--mono); }
+.drop.loaded .drop-sub{ color:var(--midori); }
+.drop-swap{ font-family:var(--mono); font-size:11px; color:var(--ink-3); margin-top:9px; }
+
+.or-line{ display:flex; align-items:center; gap:12px; margin:16px 0; color:var(--ink-3); font-family:var(--mono); font-size:11px; letter-spacing:.14em; }
+.or-line::before, .or-line::after{ content:""; flex:1; height:1px; background:var(--grid-bold); }
+
+.url-row{ display:flex; gap:8px; flex-wrap:wrap; }
+.url-row input{ flex:1; min-width:200px; }
+
+input[type="text"]{
+  font-family:var(--mono); font-size:13px; color:var(--ink);
+  background:var(--card); border:1px solid var(--grid-bold);
+  padding:9px 10px; border-radius:0; outline:none; transition:border-color .16s; max-width:100%;
+}
+input[type="text"]:focus{ border-color:var(--ink); }
+
+.btn{
+  font-family:var(--mono); font-size:12.5px; font-weight:700;
+  letter-spacing:.06em; text-transform:uppercase;
+  padding:10px 16px; border:1px solid var(--ink); border-radius:0;
+  background:var(--ink); color:var(--paper); cursor:pointer;
+  transition:transform .12s, background .16s, color .16s;
+}
+.btn:hover{ transform:translateY(-1px); }
+.btn[disabled]{ opacity:.35; cursor:not-allowed; transform:none; }
+.btn-ghost{ background:transparent; color:var(--ink); }
+.btn-ghost:hover{ background:var(--ink); color:var(--paper); }
+.btn-go{ background:var(--shu); border-color:var(--shu); color:#fff; font-size:14px; padding:14px 30px; width:100%; }
+.btn-go[disabled]{ background:var(--ink-3); border-color:var(--ink-3); }
+
+/* Chips */
+.chips{ display:flex; gap:7px; flex-wrap:wrap; }
+.chip{
+  font-family:var(--mono); font-size:11.5px; padding:7px 11px;
+  border:1px solid var(--grid-bold); background:var(--card); color:var(--ink-2);
+  cursor:pointer; transition:border-color .16s, color .16s, background .16s;
+  display:inline-flex; align-items:center; gap:7px;
+}
+.chip:hover{ border-color:var(--ink); color:var(--ink); }
+.chip.on{ background:var(--ink); border-color:var(--ink); color:var(--paper); }
+.chip .mk{ font-size:10px; opacity:.7; }
+.chip.thin{ font-size:10.5px; padding:5px 9px; color:var(--ink-3); }
+.chip.anch.on{ background:var(--shu); border-color:var(--shu); color:#fff; }
+.chip.anch.on:hover{ border-color:var(--shu); color:#fff; }
+.chip.flat{ cursor:default; }
+.chip.flat:hover{ border-color:var(--grid-bold); color:var(--ink-2); }
+
+.mini-actions{ display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; }
+.auto-note{ margin-top:10px; font-family:var(--mono); font-size:11px; color:var(--ink-3); line-height:1.6; }
+.auto-note b{ color:var(--ink-2); }
+.block{ margin-top:20px; }
+.divider{ height:1px; background:var(--grid-bold); margin:20px 0; }
+
+/* Sheet tab strip */
+.tabs{ display:flex; gap:0; flex-wrap:wrap; margin-bottom:-1px; position:relative; z-index:2; }
+.tabs button{
+  font-family:var(--mono); font-size:11.5px; padding:8px 14px;
+  border:1px solid var(--grid-bold); border-bottom-color:transparent;
+  background:var(--paper); color:var(--ink-3); cursor:pointer; margin-right:-1px;
+  transition:background .14s, color .14s;
+}
+.tabs button:hover{ color:var(--ink); }
+.tabs button.on{ background:var(--card); color:var(--ink); font-weight:700; }
+
+/* Preview grid */
+.gridwrap{ overflow-x:auto; border:1px solid var(--grid-bold); background:var(--card); }
+table.prev{ border-collapse:collapse; font-family:var(--mono); font-size:12px; width:100%; }
+table.prev th, table.prev td{
+  border:1px solid var(--grid-fine); padding:6px 9px; text-align:left;
+  white-space:nowrap; max-width:190px; overflow:hidden; text-overflow:ellipsis;
+}
+table.prev thead th{ background:var(--paper); color:var(--ink-3); font-weight:500; font-size:10.5px; letter-spacing:.1em; text-align:center; }
+table.prev tbody tr{ cursor:pointer; transition:background .14s; }
+table.prev tbody tr:hover{ background:var(--shu-soft); }
+table.prev tbody tr.is-header{ background:var(--ink); color:var(--paper); }
+table.prev tbody tr.is-header td{ border-color:#2C3E58; font-weight:700; }
+td.rownum{ background:var(--paper); color:var(--ink-3); text-align:center; font-size:10.5px; width:1%; }
+tr.is-header td.rownum{ background:var(--shu); color:#fff; }
+
+.pick-label{ display:block; font-family:var(--mono); font-size:10.5px; letter-spacing:.12em; color:var(--ink-3); margin-bottom:6px; text-transform:uppercase; }
+
+.opts-row{ display:flex; gap:20px; flex-wrap:wrap; }
+.seg{ display:flex; border:1px solid var(--grid-bold); }
+.seg button{
+  font-family:var(--mono); font-size:12px; padding:8px 13px;
+  border:0; border-right:1px solid var(--grid-bold);
+  background:var(--card); color:var(--ink-2); cursor:pointer; transition:background .14s, color .14s;
+}
+.seg button:last-child{ border-right:0; }
+.seg button:hover{ background:var(--paper); }
+.seg button.is-on{ background:var(--ink); color:var(--paper); }
+
+.verdict{
+  margin-top:14px; padding:10px 12px; font-family:var(--mono); font-size:12px; line-height:1.6;
+  border-left:3px solid var(--midori); background:var(--midori-soft); color:var(--midori);
+}
+.verdict.bad{ border-left-color:var(--shu); background:var(--shu-soft); color:var(--shu); }
+.verdict.warn{ border-left-color:var(--ink-3); background:var(--paper); color:var(--ink-2); }
+
+.linkout{ width:100%; margin-top:10px; }
+.privacy{ margin-top:18px; text-align:center; font-family:var(--mono); font-size:11px; color:var(--ink-3); }
+
+/* ============================================================
+   READY (shared drill landing)
+   ============================================================ */
+.ready{ background:var(--card); border:1px solid var(--grid-bold); padding:38px 26px; margin:26px 0 0; position:relative; text-align:center; }
+.ready-tag{
+  position:absolute; top:0; left:0; transform:translateY(-100%);
+  font-family:var(--mono); font-size:10.5px; font-weight:700;
+  background:var(--shu); color:#fff; padding:2px 7px; letter-spacing:.08em;
+}
+.ready-title{ font-size:clamp(24px,5vw,36px); font-weight:900; letter-spacing:-.02em; line-height:1.15; margin-bottom:16px; word-break:break-word; }
+.ready .chips{ justify-content:center; }
+.ready-meta{ font-family:var(--mono); font-size:12px; color:var(--ink-3); margin:18px 0 24px; }
+.textlink{ font-family:var(--mono); font-size:11px; color:var(--ink-3); background:none; border:0; cursor:pointer; text-decoration:underline; padding:6px; margin-top:14px; }
+.textlink:hover{ color:var(--shu); }
+
+/* ============================================================
+   QUIZ
+   ============================================================ */
+.quiz-top{ display:flex; align-items:center; gap:14px; margin:18px 0 22px; }
+.track{ display:flex; gap:3px; flex:1; }
+.track i{ flex:1; height:4px; background:var(--grid-bold); transition:background .3s; }
+.track i.ok{ background:var(--midori); }
+.track i.no{ background:var(--shu); }
+.track i.now{ background:var(--ink); }
+.count{ font-family:var(--mono); font-size:12px; color:var(--ink-3); white-space:nowrap; letter-spacing:.06em; }
+
+/* --- SIGNATURE: question drawn as a selected spreadsheet cell --- */
+.cellq{ position:relative; background:var(--card); padding:44px 26px; text-align:center; margin-bottom:34px; border:1px solid var(--grid-bold); }
+.cellq-svg{ position:absolute; inset:-1px; width:calc(100% + 2px); height:calc(100% + 2px); pointer-events:none; }
+.cellq-svg rect{ fill:none; stroke:var(--ink); stroke-width:3; stroke-dasharray:1; stroke-dashoffset:0; vector-effect:non-scaling-stroke; }
+.cellq.warn .cellq-svg rect{ stroke:var(--shu); }
+.cellq-ref{
+  position:absolute; top:0; left:0; transform:translateY(-100%);
+  font-family:var(--mono); font-size:10.5px; font-weight:700;
+  background:var(--ink); color:var(--paper); padding:2px 7px; letter-spacing:.08em;
+}
+.cellq.warn .cellq-ref{ background:var(--shu); }
+.cellq-handle{ position:absolute; right:0; bottom:0; width:9px; height:9px; background:var(--ink); transform:translate(50%,50%); }
+.cellq.warn .cellq-handle{ background:var(--shu); }
+.cellq-sheet{
+  position:absolute; left:0; bottom:0; transform:translateY(100%);
+  font-family:var(--mono); font-size:11px; color:var(--ink-2);
+  background:var(--card); border:1px solid var(--grid-bold); border-top:0;
+  padding:4px 12px; max-width:80%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.cellq-sheet[hidden]{ display:none; }
+.cellq-eyebrow{ font-family:var(--mono); font-size:11.5px; letter-spacing:.1em; color:var(--ink-3); margin-bottom:18px; }
+.cellq-eyebrow b{ color:var(--ink); font-weight:700; }
+.cellq-eyebrow .ar{ color:var(--shu); font-weight:700; margin:0 5px; }
+.cellq-val{ font-size:clamp(30px,7.5vw,58px); font-weight:900; line-height:1.15; letter-spacing:-.015em; word-break:break-word; }
+.cellq-clock{ position:absolute; right:10px; top:9px; font-family:var(--mono); font-size:12px; font-weight:700; color:var(--ink-3); }
+.cellq.warn .cellq-clock{ color:var(--shu); }
+
+/* Options */
+.opts{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.opt{
+  position:relative; text-align:left; background:var(--card); border:1px solid var(--grid-bold);
+  padding:16px 16px 16px 40px; border-radius:0; cursor:pointer;
+  font-family:var(--sans); font-size:17px; font-weight:500; color:var(--ink);
+  transition:border-color .14s, background .14s, transform .1s; word-break:break-word;
+}
+.opt::before{ content:attr(data-key); position:absolute; left:14px; top:50%; transform:translateY(-50%); font-family:var(--mono); font-size:11px; color:var(--ink-3); }
+.opt:hover:not(:disabled){ border-color:var(--ink); transform:translateY(-1px); }
+.opt:disabled{ cursor:default; }
+.opt.right{ border-color:var(--midori); background:var(--midori-soft); color:var(--midori); font-weight:700; }
+.opt.right::before{ color:var(--midori); }
+.opt.wrong{ border-color:var(--shu); background:var(--shu-soft); color:var(--shu); animation:nudge .3s; }
+.opt.wrong::before{ color:var(--shu); }
+.opt.dim{ opacity:.4; }
+@keyframes nudge{ 25%{ transform:translateX(-5px);} 75%{ transform:translateX(5px);} }
+
+.quiz-foot{ margin-top:16px; text-align:center; font-family:var(--mono); font-size:11px; color:var(--ink-3); }
+.quiz-foot button{ font-family:var(--mono); font-size:11px; color:var(--ink-3); background:none; border:0; cursor:pointer; text-decoration:underline; padding:4px; }
+.quiz-foot button:hover{ color:var(--shu); }
+
+/* ============================================================
+   RESULT
+   ============================================================ */
+.score{ background:var(--card); border:1px solid var(--grid-bold); padding:36px 26px; text-align:center; margin:22px 0 16px; position:relative; }
+.score-ref{ position:absolute; top:0; left:0; transform:translateY(-100%); font-family:var(--mono); font-size:10.5px; font-weight:700; background:var(--ink); color:var(--paper); padding:2px 7px; letter-spacing:.08em; }
+.score-num{ font-family:var(--mono); font-weight:700; font-size:clamp(50px,13vw,86px); line-height:1; letter-spacing:-.03em; }
+.score-num small{ font-size:.4em; color:var(--ink-3); font-weight:500; }
+.score-word{ margin-top:12px; font-size:17px; font-weight:700; }
+.score-meta{ margin-top:6px; font-family:var(--mono); font-size:12px; color:var(--ink-3); }
+
+.review-head{ font-family:var(--mono); font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-3); margin:26px 0 10px; }
+.miss{ background:var(--card); border:1px solid var(--grid-bold); border-left:3px solid var(--shu); padding:11px 14px; margin-bottom:7px; }
+.miss-dir{ font-family:var(--mono); font-size:10.5px; color:var(--ink-3); letter-spacing:.06em; margin-bottom:5px; }
+.miss-body{ display:flex; align-items:center; gap:11px; flex-wrap:wrap; }
+.miss-q{ font-size:18px; font-weight:700; }
+.miss-arrow{ color:var(--ink-3); font-family:var(--mono); }
+.miss-right{ color:var(--midori); font-weight:700; font-size:16px; }
+.miss-you{ margin-left:auto; font-family:var(--mono); font-size:11.5px; color:var(--shu); }
+
+.result-btns{ display:flex; gap:8px; flex-wrap:wrap; margin-top:24px; }
+.result-btns .btn{ flex:1; min-width:130px; }
+
+/* ============================================================
+   RESPONSIVE + A11Y
+   ============================================================ */
+@media (max-width:560px){
+  .opts{ grid-template-columns:1fr; }
+  .opt{ font-size:16px; padding:14px 14px 14px 38px; }
+  .cellq{ padding:34px 18px; }
+}
+:focus-visible{ outline:3px solid var(--shu); outline-offset:2px; }
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{ animation-duration:.01ms !important; transition-duration:.01ms !important; }
+}
+</style>
+</head>
+<body>
+
+<div class="rail">
+  <span class="rail-mark">Excel<b>▚</b>Quizzer</span>
+  <span class="rail-status" id="railStatus">no sheet loaded</span>
+</div>
+
+<main>
+
+<!-- ==================== READY (shared drill) ==================== -->
+<section class="screen" id="scReady">
+  <div class="ready">
+    <span class="ready-tag" id="readyTag">SHARED DRILL</span>
+    <div class="ready-title" id="readyTitle"></div>
+    <div class="chips" id="readyChapters"></div>
+    <div class="ready-meta" id="readyMeta"></div>
+    <button class="btn btn-go" id="readyStart">Start</button>
+    <button class="textlink" id="readySetup">open the setup instead</button>
+  </div>
+</section>
+
+<!-- ==================== SETUP ==================== -->
+<section class="screen is-on" id="scSetup">
+
+  <div class="lede">
+    <h1>Random directions, around a fixed <em>anchor</em>.</h1>
+    <p>Mark the columns that carry the real term — the kanji, the romaji. Every question then runs to or from one of them, so directions stay varied but never drift into pairs that teach you nothing.</p>
+  </div>
+
+  <!-- STEP 1 -->
+  <div class="step" id="step1">
+    <div class="step-head">
+      <span class="step-ref">01</span>
+      <span class="step-title">Load a sheet</span>
+    </div>
+
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a spreadsheet file">
+      <div class="drop-main" id="dropMain">Drop a file, or click to choose</div>
+      <div class="drop-sub" id="dropSub">.xlsx · .xls · .csv</div>
+      <div class="drop-swap" id="dropSwap" hidden>click to load a different file</div>
+    </div>
+    <input type="file" id="fileIn" accept=".xlsx,.xls,.csv,.tsv" hidden>
+
+    <div class="or-line">or a public Google Sheet</div>
+    <div class="url-row">
+      <input type="text" id="gsUrl" placeholder="https://docs.google.com/spreadsheets/d/...">
+      <button class="btn btn-ghost" id="gsBtn">Fetch</button>
+    </div>
+
+    <div class="or-line">or try one</div>
+    <div class="chips" id="samples"></div>
+    <div id="loadMsg"></div>
+  </div>
+
+  <!-- STEP 2 — sheets -->
+  <div class="step" id="step2" data-hide="1">
+    <div class="step-head">
+      <span class="step-ref">02</span>
+      <span class="step-title">Sheets in play</span>
+      <span class="step-note" id="sheetCount"></span>
+    </div>
+    <p class="step-sub">Each sheet becomes a chapter. Its name shows up under every question drawn from it.</p>
+    <div class="chips" id="sheetChips"></div>
+    <div class="mini-actions">
+      <button class="chip thin" id="allSheets">select all</button>
+      <button class="chip thin" id="noSheets">clear</button>
+    </div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div class="step" id="step3" data-locked="1">
+    <div class="step-head">
+      <span class="step-ref" id="ref3">02</span>
+      <span class="step-title">Title row, columns, anchors</span>
+    </div>
+
+    <div class="tabs" id="sheetTabs"></div>
+    <div class="gridwrap"><table class="prev" id="prevTable"></table></div>
+    <p class="step-sub" style="margin:10px 0 16px">Click the row that holds your column titles.</p>
+
+    <span class="pick-label">Columns in play</span>
+    <div class="chips" id="colChips"></div>
+    <div class="auto-note" id="autoNote"></div>
+    <div class="mini-actions">
+      <button class="chip thin" id="allCols">select all</button>
+      <button class="chip thin" id="noCols">clear</button>
+    </div>
+
+    <div class="block">
+      <span class="pick-label">Anchor columns</span>
+      <p class="step-sub" style="margin:-2px 0 10px">Every question touches at least one of these — as the prompt or as the answer. Columns not anchored are never paired with each other.</p>
+      <div class="chips" id="anchChips"></div>
+      <div class="mini-actions">
+        <button class="chip thin" id="copyAll" hidden>copy this setup to all sheets</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 4 -->
+  <div class="step" id="step4" data-locked="1">
+    <div class="step-head">
+      <span class="step-ref" id="ref4">03</span>
+      <span class="step-title">Drill settings</span>
+    </div>
+    <div class="opts-row">
+      <div>
+        <span class="pick-label">Questions</span>
+        <div class="seg" id="segCount">
+          <button data-v="5">5</button>
+          <button data-v="10" class="is-on">10</button>
+          <button data-v="20">20</button>
+          <button data-v="40">40</button>
+        </div>
+      </div>
+      <div>
+        <span class="pick-label">Seconds each</span>
+        <div class="seg" id="segTime">
+          <button data-v="10">10</button>
+          <button data-v="15" class="is-on">15</button>
+          <button data-v="20">20</button>
+          <button data-v="0">Off</button>
+        </div>
+      </div>
+    </div>
+    <div id="verdict"></div>
+
+    <div class="divider"></div>
+
+    <span class="pick-label">Hand this drill to someone else</span>
+    <p class="step-sub" style="margin:-2px 0 12px">Both carry the words and this whole setup. Whoever opens it lands on a Start button — no file to load, nothing to configure.</p>
+    <div class="mini-actions">
+      <button class="btn btn-ghost" id="shareBtn" disabled>Copy share link</button>
+      <button class="btn btn-ghost" id="presetBtn" disabled>Download preset file</button>
+    </div>
+    <div id="shareMsg"></div>
+  </div>
+
+  <button class="btn btn-go" id="startBtn" disabled>Start quiz</button>
+  <p class="privacy">Your file is read in this browser and never uploaded anywhere.</p>
+</section>
+
+<!-- ==================== QUIZ ==================== -->
+<section class="screen" id="scQuiz">
+  <div class="quiz-top">
+    <div class="track" id="track"></div>
+    <span class="count" id="count">1 / 10</span>
+  </div>
+
+  <div class="cellq" id="cellq">
+    <svg class="cellq-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <rect x="0" y="0" width="100" height="100" pathLength="1" id="timerRect"></rect>
+    </svg>
+    <span class="cellq-ref" id="cellRef">A1</span>
+    <span class="cellq-clock" id="clock"></span>
+    <div class="cellq-eyebrow" id="eyebrow"></div>
+    <div class="cellq-val" id="qVal"></div>
+    <span class="cellq-handle"></span>
+    <span class="cellq-sheet" id="cellSheet" hidden></span>
+  </div>
+
+  <div class="opts" id="opts"></div>
+  <div aria-live="polite" id="live" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);"></div>
+
+  <div class="quiz-foot">
+    press <b>1</b>–<b>4</b> to answer · <button id="quitBtn">end quiz</button>
+  </div>
+</section>
+
+<!-- ==================== RESULT ==================== -->
+<section class="screen" id="scResult">
+  <div class="score">
+    <span class="score-ref">RESULT</span>
+    <div class="score-num" id="scoreNum">0<small>/10</small></div>
+    <div class="score-word" id="scoreWord"></div>
+    <div class="score-meta" id="scoreMeta"></div>
+  </div>
+  <div id="reviewWrap"></div>
+  <div class="result-btns">
+    <button class="btn" id="againBtn">Try again</button>
+    <button class="btn btn-ghost" id="missBtn">Retry misses</button>
+    <button class="btn btn-ghost" id="backBtn">Change setup</button>
+  </div>
+</section>
+
+</main>
+
+<script>
+"use strict";
+
+/* ============================================================
+   STATE
+   ------------------------------------------------------------
+   S.sheets[] is the single source of truth. Each entry:
+     { name, rows, headerIdx, headers[], on, cols[], anchors[], auto[] }
+   ============================================================ */
+const S = {
+  sheets: [], active: 0, srcLabel: "", shared: false,
+  pool: [], meta: [],
+  count: 10, seconds: 15,
+  quiz: [], at: 0, score: 0, misses: [],
+  startedAt: 0, locked: false, timerId: null, deadline: 0
+};
+
+const $ = id => document.getElementById(id);
+
+/* ============================================================
+   SAMPLES
+   ============================================================ */
+const SAMPLES = {
+  "Japanese · 3 chapters": [
+    { name:"よく使われる言葉", rows:[
+      ["No","漢字","かな","Romaji","English"],
+      ["1","尊敬","そんけい","sonkei","respect"],
+      ["2","感謝","かんしゃ","kansha","gratitude"],
+      ["3","感激","かんげき","kangeki","deep emotion"],
+      ["4","尊重","そんちょう","sonchou","esteem"],
+      ["5","挨拶","あいさつ","aisatsu","greeting"],
+      ["6","遠慮","えんりょ","enryo","restraint"],
+      ["7","納得","なっとく","nattoku","consent"],
+      ["8","確認","かくにん","kakunin","confirmation"],
+      ["9","報告","ほうこく","houkoku","report"],
+      ["10","連絡","れんらく","renraku","contact"],
+      ["11","相談","そうだん","soudan","consultation"],
+      ["12","準備","じゅんび","junbi","preparation"]
+    ]},
+    { name:"工場の用語", rows:[
+      ["No","漢字","かな","Romaji","English"],
+      ["1","図面","ずめん","zumen","drawing"],
+      ["2","工程","こうてい","koutei","process"],
+      ["3","材料","ざいりょう","zairyou","material"],
+      ["4","製造","せいぞう","seizou","manufacturing"],
+      ["5","設計","せっけい","sekkei","design"],
+      ["6","検査","けんさ","kensa","examination"],
+      ["7","出荷","しゅっか","shukka","shipment"],
+      ["8","組立","くみたて","kumitate","assembly"],
+      ["9","溶接","ようせつ","yousetsu","welding"],
+      ["10","寸法","すんぽう","sunpou","dimension"],
+      ["11","公差","こうさ","kousa","tolerance"],
+      ["12","点検","てんけん","tenken","inspection"]
+    ]},
+    { name:"数と時間", rows:[
+      ["No","漢字","かな","Romaji","English"],
+      ["1","一日","ついたち","tsuitachi","1st of the month"],
+      ["2","二十歳","はたち","hatachi","twenty years old"],
+      ["3","今日","きょう","kyou","today"],
+      ["4","明日","あした","ashita","tomorrow"],
+      ["5","昨日","きのう","kinou","yesterday"],
+      ["6","今朝","けさ","kesa","this morning"],
+      ["7","毎日","まいにち","mainichi","every day"],
+      ["8","来週","らいしゅう","raishuu","next week"],
+      ["9","先月","せんげつ","sengetsu","last month"],
+      ["10","今年","ことし","kotoshi","this year"],
+      ["11","午前","ごぜん","gozen","morning"],
+      ["12","午後","ごご","gogo","afternoon"]
+    ]}
+  ],
+  "Chemistry · one sheet": [
+    { name:"Elements", rows:[
+      ["Symbol","Element","Number","Group"],
+      ["H","Hydrogen","1","Nonmetal"],   ["He","Helium","2","Noble gas"],
+      ["Li","Lithium","3","Alkali"],     ["C","Carbon","6","Nonmetal"],
+      ["N","Nitrogen","7","Nonmetal"],   ["O","Oxygen","8","Nonmetal"],
+      ["Na","Sodium","11","Alkali"],     ["Mg","Magnesium","12","Alkaline earth"],
+      ["Al","Aluminium","13","Post-transition"], ["Si","Silicon","14","Metalloid"],
+      ["P","Phosphorus","15","Nonmetal"],["S","Sulfur","16","Nonmetal"],
+      ["Cl","Chlorine","17","Halogen"],  ["K","Potassium","19","Alkali"],
+      ["Ca","Calcium","20","Alkaline earth"], ["Ti","Titanium","22","Transition"],
+      ["Cr","Chromium","24","Transition"],["Fe","Iron","26","Transition"],
+      ["Ni","Nickel","28","Transition"], ["Cu","Copper","29","Transition"],
+      ["Zn","Zinc","30","Transition"],   ["Ag","Silver","47","Transition"],
+      ["Sn","Tin","50","Post-transition"],["W","Tungsten","74","Transition"]
+    ]}
+  ]
+};
+
+/* ============================================================
+   HELPERS
+   ============================================================ */
+function colLetter(n){
+  let s = "", x = n + 1;
+  while(x > 0){ const r = (x - 1) % 26; s = String.fromCharCode(65 + r) + s; x = Math.floor((x - 1) / 26); }
+  return s;
+}
+function shuffle(a){
+  const x = a.slice();
+  for(let i = x.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; }
+  return x;
+}
+function pick(a){ return a[Math.floor(Math.random() * a.length)]; }
+function esc(s){ return String(s).replace(/[&<>"]/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[m])); }
+function show(id){
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("is-on"));
+  $(id).classList.add("is-on");
+  window.scrollTo({ top:0, behavior:"smooth" });
+}
+function msg(html, bad){
+  $("loadMsg").innerHTML = html ? `<div class="verdict${bad ? " bad" : ""}">${html}</div>` : "";
+}
+function cell(si, r, c){ return String(S.sheets[si].rows[r][c] ?? "").trim(); }
+function onSheets(){ return S.sheets.filter(s => s.on); }
+
+/* Drop zone reflects whether a file is actually in. */
+function setDropState(label, detail){
+  const d = $("drop");
+  if(label){
+    d.classList.add("loaded");
+    $("dropMain").textContent = label;
+    $("dropSub").textContent = detail;
+    $("dropSwap").hidden = false;
+  }else{
+    d.classList.remove("loaded");
+    $("dropMain").textContent = "Drop a file, or click to choose";
+    $("dropSub").textContent = ".xlsx · .xls · .csv";
+    $("dropSwap").hidden = true;
+  }
+}
+
+/* ============================================================
+   COUNTER-COLUMN DETECTION
+   ------------------------------------------------------------
+   Two independent signals; either is enough.
+   1. The title is a counter word. "Number" is deliberately left
+      out — "atomic number of Iron" is a fair question.
+   2. The values are consecutive integers from 0 or 1, which is
+      what a row counter looks like whatever its title says.
+   ============================================================ */
+const COUNTER_TITLE = /^(no|nos|num|nr|n|#|№|id|seq|index|idx|sn|s\/n|番号|番|号|項番|連番|通番|通し番号|整理番号|順番|項目番号)$/i;
+
+function isCounterColumn(sh, c){
+  const label = String(sh.rows[sh.headerIdx]?.[c] ?? "").trim().replace(/[.．。・\s]/g, "");
+  if(COUNTER_TITLE.test(label)) return true;
+
+  const vals = [];
+  for(let r = sh.headerIdx + 1; r < sh.rows.length; r++){
+    const v = String(sh.rows[r][c] ?? "").trim();
+    if(v === "") continue;
+    if(!/^\d+$/.test(v)) return false;
+    vals.push(+v);
+  }
+  if(vals.length < 4) return false;
+  return vals[0] <= 1 && vals.every((v, i) => v === vals[0] + i);
+}
+
+/* ============================================================
+   1 · LOADING
+   ============================================================ */
+function ingest(sheetList, label, opts){
+  opts = opts || {};
+  S.sheets = sheetList.map(sh => {
+    const rows = sh.rows.slice();
+    while(rows.length && rows[rows.length - 1].every(c => String(c).trim() === "")) rows.pop();
+    const width = rows.length ? Math.max(...rows.map(r => r.length)) : 0;
+    const guess = rows.findIndex(r => r.filter(c => String(c).trim() !== "").length >= 2);
+    return {
+      name: sh.name, rows,
+      headerIdx: sh.headerIdx != null ? sh.headerIdx : (guess < 0 ? 0 : guess),
+      headers: [], on: true,
+      cols: new Array(width).fill(true),
+      anchors: new Array(width).fill(false),
+      auto: new Array(width).fill(false),
+      preAnchors: sh.anchors || null
+    };
+  }).filter(sh => sh.rows.length > 1);
+
+  if(!S.sheets.length){ msg("Every sheet in that file came back empty.", true); return false; }
+
+  S.sheets.forEach((sh, i) => {
+    readHeaders(i);
+    if(sh.preAnchors){ sh.preAnchors.forEach(idx => { if(idx < sh.anchors.length) sh.anchors[idx] = true; }); }
+    else autoSetup(i);
+    delete sh.preAnchors;
+  });
+
+  S.srcLabel = label;
+  S.active = 0;
+  msg("");
+
+  const rowCount = S.sheets.reduce((n, sh) => n + sh.rows.length - sh.headerIdx - 1, 0);
+  setDropState(label, `${S.sheets.length} sheet${S.sheets.length > 1 ? "s" : ""} · ${rowCount} rows read`);
+
+  const multi = S.sheets.length > 1;
+  $("step2").dataset.hide = multi ? "0" : "1";
+  $("ref3").textContent = multi ? "03" : "02";
+  $("ref4").textContent = multi ? "04" : "03";
+  $("sheetCount").textContent = `${S.sheets.length} sheets in the file`;
+  $("copyAll").hidden = !multi;
+
+  if(opts.count) setSeg("segCount", "count", opts.count);
+  if(opts.seconds != null) setSeg("segTime", "seconds", opts.seconds);
+
+  drawSheetChips(); drawTabs(); drawPreview(); drawCols();
+  $("step3").dataset.locked = "0";
+  $("step4").dataset.locked = "0";
+  recheck();
+  return true;
+}
+
+function readHeaders(si){
+  const sh = S.sheets[si];
+  const row = sh.rows[sh.headerIdx] || [];
+  const width = Math.max(...sh.rows.map(r => r.length));
+  ["cols","anchors","auto"].forEach(k => {
+    if(sh[k].length < width) sh[k] = sh[k].concat(new Array(width - sh[k].length).fill(k === "cols"));
+  });
+  sh.headers = [];
+  for(let c = 0; c < width; c++){
+    const raw = String(row[c] ?? "").trim();
+    sh.headers.push({ i:c, label: raw || `column ${colLetter(c)}`, letter: colLetter(c) });
+  }
+}
+
+function autoSetup(si){
+  const sh = S.sheets[si];
+  sh.headers.forEach(h => {
+    if(isCounterColumn(sh, h.i)){ sh.cols[h.i] = false; sh.anchors[h.i] = false; sh.auto[h.i] = true; }
+    else sh.auto[h.i] = false;
+  });
+  if(!sh.anchors.some(Boolean)){
+    const first = sh.cols.findIndex(Boolean);
+    if(first >= 0) sh.anchors[first] = true;
+  }
+}
+
+/* ============================================================
+   2 · SETUP UI
+   ============================================================ */
+function drawSheetChips(){
+  $("sheetChips").innerHTML = S.sheets.map((sh, i) =>
+    `<button class="chip${sh.on ? " on" : ""}" data-i="${i}"><span class="mk">${sh.on ? "✓" : "○"}</span>${esc(sh.name)}</button>`
+  ).join("");
+  $("sheetChips").querySelectorAll(".chip").forEach(b => {
+    b.onclick = () => {
+      const i = +b.dataset.i;
+      S.sheets[i].on = !S.sheets[i].on;
+      if(!S.sheets[S.active].on){
+        const first = S.sheets.findIndex(s => s.on);
+        if(first >= 0) S.active = first;
+      }
+      drawSheetChips(); drawTabs(); drawPreview(); drawCols(); recheck();
+    };
+  });
+}
+
+function drawTabs(){
+  const live = S.sheets.map((sh, i) => ({ sh, i })).filter(x => x.sh.on);
+  const t = $("sheetTabs");
+  if(live.length < 2){ t.innerHTML = ""; return; }
+  t.innerHTML = live.map(x => `<button class="${x.i === S.active ? "on" : ""}" data-i="${x.i}">${esc(x.sh.name)}</button>`).join("");
+  t.querySelectorAll("button").forEach(b => {
+    b.onclick = () => { S.active = +b.dataset.i; drawTabs(); drawPreview(); drawCols(); };
+  });
+}
+
+function drawPreview(){
+  const sh = S.sheets[S.active];
+  if(!sh){ $("prevTable").innerHTML = ""; return; }
+  const maxRows = Math.min(9, sh.rows.length);
+  const width = Math.min(12, Math.max(...sh.rows.slice(0, maxRows).map(r => r.length)));
+
+  let h = "<thead><tr><th></th>";
+  for(let c = 0; c < width; c++) h += `<th>${colLetter(c)}</th>`;
+  h += "</tr></thead><tbody>";
+  for(let r = 0; r < maxRows; r++){
+    h += `<tr data-r="${r}" class="${r === sh.headerIdx ? "is-header" : ""}"><td class="rownum">${r + 1}</td>`;
+    for(let c = 0; c < width; c++) h += `<td>${esc(sh.rows[r][c] ?? "")}</td>`;
+    h += "</tr>";
+  }
+  $("prevTable").innerHTML = h + "</tbody>";
+  $("prevTable").querySelectorAll("tbody tr").forEach(tr => {
+    tr.onclick = () => {
+      sh.headerIdx = +tr.dataset.r;
+      readHeaders(S.active); autoSetup(S.active);
+      drawPreview(); drawCols(); recheck();
+    };
+  });
+}
+
+function drawCols(){
+  const sh = S.sheets[S.active];
+  if(!sh){ $("colChips").innerHTML = ""; $("anchChips").innerHTML = ""; $("autoNote").innerHTML = ""; return; }
+
+  $("colChips").innerHTML = sh.headers.map(h =>
+    `<button class="chip${sh.cols[h.i] ? " on" : ""}" data-c="${h.i}"><span class="mk">${h.letter}</span>${esc(h.label)}</button>`
+  ).join("");
+  $("colChips").querySelectorAll(".chip").forEach(b => {
+    b.onclick = () => {
+      const c = +b.dataset.c;
+      sh.cols[c] = !sh.cols[c];
+      if(!sh.cols[c]) sh.anchors[c] = false;
+      sh.auto[c] = false;
+      drawCols(); recheck();
+    };
+  });
+
+  const skipped = sh.headers.filter(h => sh.auto[h.i]);
+  $("autoNote").innerHTML = skipped.length
+    ? `Switched off automatically: <b>${skipped.map(h => esc(h.label)).join(", ")}</b> — reads as a row counter. Click to put ${skipped.length > 1 ? "them" : "it"} back.`
+    : "";
+
+  const live = sh.headers.filter(h => sh.cols[h.i]);
+  $("anchChips").innerHTML = live.length
+    ? live.map(h => `<button class="chip anch${sh.anchors[h.i] ? " on" : ""}" data-c="${h.i}"><span class="mk">${sh.anchors[h.i] ? "⚑" : "○"}</span>${esc(h.label)}</button>`).join("")
+    : `<span class="auto-note">No columns in play on this sheet.</span>`;
+  $("anchChips").querySelectorAll(".chip").forEach(b => {
+    b.onclick = () => { sh.anchors[+b.dataset.c] = !sh.anchors[+b.dataset.c]; drawCols(); recheck(); };
+  });
+}
+
+function copySetupToAll(){
+  const src = S.sheets[S.active];
+  const wanted = {};
+  src.headers.forEach(h => wanted[h.label] = { on: src.cols[h.i], anchor: src.anchors[h.i] });
+  S.sheets.forEach((sh, i) => {
+    if(i === S.active) return;
+    sh.headers.forEach(h => {
+      const w = wanted[h.label];
+      if(!w) return;
+      sh.cols[h.i] = w.on;
+      sh.anchors[h.i] = w.anchor && w.on;
+      sh.auto[h.i] = false;
+    });
+    if(!sh.anchors.some(Boolean)){
+      const first = sh.cols.findIndex(Boolean);
+      if(first >= 0) sh.anchors[first] = true;
+    }
+  });
+  drawCols(); recheck();
+}
+
+/* ============================================================
+   3 · ANALYSIS
+   ------------------------------------------------------------
+   A pair (q, a) is askable when both columns are in play and
+   filled, a holds 4+ distinct values, and at least one of the
+   two is an anchor. A row with no askable pair is skipped —
+   which covers both "the anchor cell is empty" and "the anchor
+   is the only thing filled".
+   ============================================================ */
+function pairsFor(si, filled){
+  const sh = S.sheets[si], meta = S.meta[si], out = [];
+  for(const a of filled){
+    if(!meta.answerSet.has(a)) continue;
+    for(const q of filled){
+      if(q === a) continue;
+      if(sh.anchors[a] || sh.anchors[q]) out.push([q, a]);
+    }
+  }
+  return out;
+}
+
+function analyze(){
+  S.pool = []; S.meta = [];
+  let directions = 0;
+
+  S.sheets.forEach((sh, si) => {
+    S.meta[si] = { dist:{}, answerSet:new Set() };
+    if(!sh.on) return;
+
+    const cols = sh.cols.map((v, i) => v ? i : -1).filter(i => i >= 0);
+    const sets = {};
+    cols.forEach(c => sets[c] = new Set());
+    for(let r = sh.headerIdx + 1; r < sh.rows.length; r++){
+      cols.forEach(c => { const v = cell(si, r, c); if(v) sets[c].add(v); });
+    }
+
+    const dist = {}, answerSet = new Set();
+    cols.forEach(c => { dist[c] = [...sets[c]]; if(sets[c].size >= 4) answerSet.add(c); });
+    S.meta[si] = { dist, answerSet };
+
+    for(const a of cols){
+      if(!answerSet.has(a)) continue;
+      for(const q of cols) if(q !== a && (sh.anchors[a] || sh.anchors[q])) directions++;
+    }
+
+    for(let r = sh.headerIdx + 1; r < sh.rows.length; r++){
+      const filled = cols.filter(c => cell(si, r, c) !== "");
+      if(filled.length < 2) continue;
+      if(!pairsFor(si, filled).length) continue;
+      S.pool.push({ si, r, filled });
+    }
+  });
+
+  return directions;
+}
+
+function recheck(){
+  const directions = analyze();
+  const live = onSheets();
+  const v = $("verdict");
+  let ok = true, out = "";
+  const noAnchor = live.filter(sh => !sh.cols.some((on, i) => on && sh.anchors[i]));
+
+  if(!live.length){
+    ok = false; out = "No sheets selected. Pick at least one above.";
+  } else if(noAnchor.length === live.length){
+    ok = false; out = "No anchor set. Mark at least one column as an anchor so questions have something to run to and from.";
+  } else if(!S.pool.length){
+    ok = false;
+    out = "Nothing askable yet. An answer column needs four or more distinct values, and each row needs its anchor plus one more column filled in. Check the title rows above.";
+  } else {
+    const n = Math.min(S.count, S.pool.length);
+    const chapters = live.length > 1 ? ` across <b>${live.length}</b> chapters` : "";
+    out = `<b>${S.pool.length}</b> askable rows${chapters} · <b>${directions}</b> anchored directions · asking <b>${n}</b>`;
+    if(S.pool.length < S.count) out += " (all there is)";
+    if(noAnchor.length) out += `<br>Skipping <b>${noAnchor.map(s => esc(s.name)).join(", ")}</b> — no anchor set there.`;
+  }
+
+  v.innerHTML = `<div class="verdict${ok ? "" : " bad"}">${out}</div>`;
+  $("startBtn").disabled = !ok;
+  $("shareBtn").disabled = !ok;
+  $("presetBtn").disabled = !ok;
+  $("railStatus").textContent = S.sheets.length
+    ? `${S.pool.length} askable rows · ${live.length}/${S.sheets.length} sheets`
+    : "no sheet loaded";
+  return ok;
+}
+
+/* ============================================================
+   4 · SHARING
+   ------------------------------------------------------------
+   A payload holds only what a player needs: the in-play columns,
+   their titles, the anchor positions, and the settings. Row
+   counters and switched-off columns never leave your machine.
+   ============================================================ */
+function payload(){
+  return {
+    v: 1,
+    t: S.srcLabel || "Quiz",
+    c: S.count,
+    s: S.seconds,
+    sh: S.sheets.map((sh, si) => ({ sh, si }))
+      .filter(x => x.sh.on && x.sh.cols.some((on, i) => on && x.sh.anchors[i]))
+      .map(x => {
+        const sh = x.sh;
+        const cols = sh.cols.map((v, i) => v ? i : -1).filter(i => i >= 0);
+        const rows = [];
+        for(let r = sh.headerIdx + 1; r < sh.rows.length; r++){
+          const line = cols.map(c => cell(x.si, r, c));
+          if(line.some(val => val !== "")) rows.push(line);
+        }
+        return {
+          n: sh.name,
+          h: cols.map(c => sh.headers[c].label),
+          a: cols.map((c, idx) => sh.anchors[c] ? idx : -1).filter(i => i >= 0),
+          r: rows
+        };
+      })
+  };
+}
+
+function payloadToSheets(p){
+  return p.sh.map(x => ({
+    name: x.n,
+    rows: [x.h.slice(), ...x.r.map(r => r.slice())],
+    headerIdx: 0,
+    anchors: x.a
+  }));
+}
+
+/* ---- compact wire format -------------------------------------
+   JSON spends three bytes on every cell boundary. A flat
+   tab-and-newline layout spends one, which leaves the compressor
+   far less filler to chew through. Tabs and newlines inside a
+   cell are turned into spaces on the way out — quiz answers do
+   not carry them, and it keeps the parse trivial.
+   -------------------------------------------------------------- */
+const SEP = "\u241E";
+const clean = v => String(v).replace(/[\t\r\n\u241E]/g, " ");
+
+function serialize(p){
+  const out = ["EQ1", clean(p.t), p.c + "\t" + p.s];
+  p.sh.forEach(x => {
+    out.push(SEP, clean(x.n), x.h.map(clean).join("\t"), x.a.join(","));
+    x.r.forEach(r => out.push(r.map(clean).join("\t")));
+  });
+  return out.join("\n");
+}
+
+function deserialize(txt){
+  const L = txt.split("\n");
+  if(L[0] !== "EQ1") throw new Error("format");
+  const [c, s] = L[2].split("\t").map(Number);
+  const p = { v:1, t:L[1], c, s, sh:[] };
+  let i = 3, cur = null;
+  while(i < L.length){
+    if(L[i] === SEP){
+      cur = { n:L[i + 1], h:L[i + 2].split("\t"), a:L[i + 3] ? L[i + 3].split(",").map(Number) : [], r:[] };
+      p.sh.push(cur); i += 4; continue;
+    }
+    if(cur) cur.r.push(L[i].split("\t"));
+    i++;
+  }
+  return p;
+}
+
+/* ---- codecs --------------------------------------------------
+   deflate-raw is native and beats LZString on Japanese text, but
+   it is not everywhere. Both are tried and the shorter result
+   wins, so the link is always as small as this browser can make
+   it without you choosing anything.
+   -------------------------------------------------------------- */
+function b64url(bytes){
+  let s = "";
+  for(let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function unb64url(str){
+  const s = atob(str.replace(/-/g, "+").replace(/_/g, "/"));
+  const b = new Uint8Array(s.length);
+  for(let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+  return b;
+}
+
+async function deflateText(txt){
+  if(!window.CompressionStream) return null;
+  try{
+    const stream = new Blob([new TextEncoder().encode(txt)]).stream()
+      .pipeThrough(new CompressionStream("deflate-raw"));
+    return b64url(new Uint8Array(await new Response(stream).arrayBuffer()));
+  }catch(e){ return null; }
+}
+async function inflateText(b64){
+  const stream = new Blob([unb64url(b64)]).stream()
+    .pipeThrough(new DecompressionStream("deflate-raw"));
+  return new TextDecoder().decode(await new Response(stream).arrayBuffer());
+}
+
+async function pack(p){
+  const txt = serialize(p);
+  const cands = [];
+  const z = await deflateText(txt);
+  if(z) cands.push({ hash:"#z=" + z, name:"deflate" });
+  if(window.LZString) cands.push({ hash:"#q=" + LZString.compressToEncodedURIComponent(txt), name:"lz-string" });
+  cands.push({ hash:"#j=" + encodeURIComponent(txt), name:"plain" });
+  cands.sort((a, b) => a.hash.length - b.hash.length);
+  return { ...cands[0], raw: txt.length };
+}
+
+async function unpack(hash){
+  if(hash.startsWith("#z=")) return deserialize(await inflateText(hash.slice(3)));
+  if(hash.startsWith("#q=") && window.LZString) return deserialize(LZString.decompressFromEncodedURIComponent(hash.slice(3)));
+  if(hash.startsWith("#j=")) return deserialize(decodeURIComponent(hash.slice(3)));
+  return null;
+}
+
+async function shareLink(){
+  const btn = $("shareBtn");
+  btn.disabled = true; btn.textContent = "Building…";
+  const best = await pack(payload());
+  btn.disabled = false; btn.textContent = "Copy share link";
+
+  const url = location.origin + location.pathname + best.hash;
+  const kb = n => Math.round(n / 1024 * 10) / 10;
+  const saved = Math.round((1 - best.hash.length / best.raw) * 100);
+  const long = url.length > 8000;
+
+  $("shareMsg").innerHTML = `
+    <div class="verdict${long ? " warn" : ""}">
+      ${kb(best.raw)} KB of words packed into a <b>${kb(url.length)} KB</b> link — ${saved}% smaller, via ${best.name}.
+      ${long ? "<br>Long links get cut by some chat apps. For a list this size the preset file is the safer route." : ""}
+    </div>
+    <input type="text" class="linkout" id="linkOut" readonly value="${esc(url)}">`;
+
+  const out = $("linkOut");
+  out.focus(); out.select();
+  if(navigator.clipboard){
+    navigator.clipboard.writeText(url).then(
+      () => { btn.textContent = "Copied"; setTimeout(() => btn.textContent = "Copy share link", 1600); },
+      () => {}
+    );
+  }
+}
+
+function downloadPreset(){
+  const name = (S.srcLabel || "quiz").replace(/\.[^.]+$/, "") + ".quiz.json";
+  const blob = new Blob([JSON.stringify(payload())], { type:"application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  $("shareMsg").innerHTML = `<div class="verdict">Saved <b>${esc(name)}</b>. Put it next to this page, then share
+    <b>${esc(location.pathname.split("/").pop() || "index.html")}?preset=${esc(name)}</b>. Replace the file later and every link updates with it.</div>`;
+}
+
+function openShared(p){
+  const okIngest = ingest(payloadToSheets(p), p.t, { count:p.c, seconds:p.s });
+  if(!okIngest) return;
+  S.shared = true;
+  $("readyTitle").textContent = p.t;
+  const names = p.sh.map(x => x.n);
+  $("readyChapters").innerHTML = names.length > 1
+    ? names.map(n => `<span class="chip flat">${esc(n)}</span>`).join("")
+    : "";
+  const rows = p.sh.reduce((n, x) => n + x.r.length, 0);
+  $("readyMeta").textContent =
+    `${Math.min(p.c, S.pool.length)} questions · ${p.s ? p.s + " seconds each" : "no timer"} · ${rows} words`;
+  show("scReady");
+}
+
+/* ============================================================
+   5 · QUIZ
+   ============================================================ */
+function makeOptions(si, aCol, correct){
+  const wrong = shuffle(S.meta[si].dist[aCol].filter(v => v !== correct)).slice(0, 3);
+  return shuffle([correct, ...wrong]);
+}
+
+function buildQuiz(entries){
+  const usable = entries.filter(e => pairsFor(e.si, e.filled).length);
+  const n = Math.min(S.count, usable.length);
+  return shuffle(usable).slice(0, n).map(e => {
+    const [qCol, aCol] = pick(pairsFor(e.si, e.filled));
+    const correct = cell(e.si, e.r, aCol);
+    return {
+      si:e.si, r:e.r, row:e.r + 1, qCol, aCol,
+      qVal: cell(e.si, e.r, qCol), a: correct,
+      options: makeOptions(e.si, aCol, correct)
+    };
+  });
+}
+
+function startQuiz(entries){
+  S.quiz = buildQuiz(entries);
+  if(!S.quiz.length){ show("scSetup"); recheck(); return; }
+  S.at = 0; S.score = 0; S.misses = []; S.startedAt = Date.now();
+  $("track").innerHTML = S.quiz.map(() => "<i></i>").join("");
+  show("scQuiz");
+  renderQ();
+}
+
+function renderQ(){
+  clearInterval(S.timerId);
+  S.locked = false;
+  const q = S.quiz[S.at];
+  const sh = S.sheets[q.si];
+  $("cellq").classList.remove("warn");
+
+  $("count").textContent = `${S.at + 1} / ${S.quiz.length}`;
+  $("cellRef").textContent = colLetter(q.qCol) + q.row;
+  $("eyebrow").innerHTML = `${esc(sh.headers[q.qCol].label)}<span class="ar">→</span><b>${esc(sh.headers[q.aCol].label)}</b>`;
+  $("qVal").textContent = q.qVal;
+
+  const tab = $("cellSheet");
+  if(onSheets().length > 1){ tab.hidden = false; tab.textContent = sh.name; }
+  else tab.hidden = true;
+
+  $("live").textContent = `Question ${S.at + 1}. ${q.qVal}. Give its ${sh.headers[q.aCol].label}.`;
+  $("track").querySelectorAll("i").forEach((el, i) => el.classList.toggle("now", i === S.at));
+
+  $("opts").innerHTML = q.options.map((o, i) =>
+    `<button class="opt" data-key="${i + 1}" data-v="${esc(o)}">${esc(o)}</button>`
+  ).join("");
+  $("opts").querySelectorAll(".opt").forEach(b => { b.onclick = () => answer(b.dataset.v, b); });
+
+  if(S.seconds > 0) runTimer();
+  else { $("clock").textContent = ""; $("timerRect").style.strokeDashoffset = "0"; }
+}
+
+function runTimer(){
+  S.deadline = Date.now() + S.seconds * 1000;
+  const rect = $("timerRect");
+  const tick = () => {
+    const left = Math.max(0, S.deadline - Date.now());
+    rect.style.strokeDashoffset = String(1 - left / (S.seconds * 1000));
+    $("clock").textContent = Math.ceil(left / 1000);
+    $("cellq").classList.toggle("warn", left <= 5000);
+    if(left <= 0){ clearInterval(S.timerId); answer(null, null); }
+  };
+  tick();
+  S.timerId = setInterval(tick, 100);
+}
+
+function answer(picked, btn){
+  if(S.locked) return;
+  S.locked = true;
+  clearInterval(S.timerId);
+
+  const q = S.quiz[S.at];
+  const right = picked === q.a;
+  if(right) S.score++; else S.misses.push({ ...q, picked });
+
+  $("track").querySelectorAll("i")[S.at].className = right ? "ok" : "no";
+  $("opts").querySelectorAll(".opt").forEach(b => {
+    b.disabled = true;
+    if(b.dataset.v === q.a) b.classList.add("right");
+    else if(b === btn) b.classList.add("wrong");
+    else b.classList.add("dim");
+  });
+  $("live").textContent = right ? "Correct." : `Wrong. The answer is ${q.a}.`;
+
+  setTimeout(() => {
+    S.at++;
+    if(S.at >= S.quiz.length) finish(); else renderQ();
+  }, right ? 620 : 1250);
+}
+
+function finish(){
+  clearInterval(S.timerId);
+  const total = S.quiz.length;
+  const pct = Math.round(S.score / total * 100);
+  const secs = Math.round((Date.now() - S.startedAt) / 1000);
+
+  $("scoreNum").innerHTML = `${S.score}<small>/${total}</small>`;
+  $("scoreWord").textContent =
+    pct === 100 ? "Clean sweep." :
+    pct >= 80   ? "Solid." :
+    pct >= 50   ? "Getting there." : "Worth another pass.";
+  $("scoreMeta").textContent = `${pct}% · ${secs}s · ${Math.round(secs / total * 10) / 10}s per question`;
+
+  const multi = onSheets().length > 1;
+  const w = $("reviewWrap");
+  if(S.misses.length){
+    w.innerHTML = `<div class="review-head">Missed — ${S.misses.length}</div>` + S.misses.map(m => {
+      const sh = S.sheets[m.si];
+      const dir = `${sh.headers[m.qCol].label} → ${sh.headers[m.aCol].label}`;
+      return `<div class="miss">
+        <div class="miss-dir">${multi ? esc(sh.name) + " · " : ""}${esc(dir)}</div>
+        <div class="miss-body">
+          <span class="miss-q">${esc(m.qVal)}</span>
+          <span class="miss-arrow">→</span>
+          <span class="miss-right">${esc(m.a)}</span>
+          <span class="miss-you">${m.picked ? "you said " + esc(m.picked) : "ran out of time"}</span>
+        </div></div>`;
+    }).join("");
+  } else w.innerHTML = "";
+  $("missBtn").style.display = S.misses.length ? "" : "none";
+  $("backBtn").textContent = S.shared ? "Back to start" : "Change setup";
+
+  /* --- SAVE A RESULT HERE (see the localStorage note at the bottom) --- */
+  show("scResult");
+}
+
+/* ============================================================
+   6 · WIRING
+   ============================================================ */
+$("drop").onclick = () => $("fileIn").click();
+$("drop").onkeydown = e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); $("fileIn").click(); } };
+["dragenter","dragover"].forEach(ev => $("drop").addEventListener(ev, e => { e.preventDefault(); $("drop").classList.add("is-hot"); }));
+["dragleave","drop"].forEach(ev => $("drop").addEventListener(ev, e => { e.preventDefault(); $("drop").classList.remove("is-hot"); }));
+$("drop").addEventListener("drop", e => { const f = e.dataTransfer.files[0]; if(f) readFile(f); });
+$("fileIn").onchange = e => { if(e.target.files[0]) readFile(e.target.files[0]); };
+
+function fromWorkbook(wb){
+  return wb.SheetNames.map(n => ({
+    name: n,
+    rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header:1, raw:false, defval:"" })
+  }));
+}
+
+function readFile(file){
+  msg("Reading…");
+  const fr = new FileReader();
+  fr.onload = () => {
+    try{ ingest(fromWorkbook(XLSX.read(new Uint8Array(fr.result), { type:"array" })), file.name); }
+    catch(err){ msg("That file could not be read as a spreadsheet. Try saving it as .xlsx or .csv.", true); }
+  };
+  fr.onerror = () => msg("The file could not be opened. Try again.", true);
+  fr.readAsArrayBuffer(file);
+}
+
+$("gsBtn").onclick = async () => {
+  const url = $("gsUrl").value.trim();
+  const m = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  if(!m){ msg("That does not look like a Google Sheets link. It should contain <b>/spreadsheets/d/</b>.", true); return; }
+  const gid = (url.match(/[#&?]gid=(\d+)/) || [, "0"])[1];
+  msg("Fetching…");
+  try{
+    const res = await fetch(`https://docs.google.com/spreadsheets/d/${m[1]}/gviz/tq?tqx=out:csv&gid=${gid}`);
+    if(!res.ok) throw new Error(res.status);
+    const text = await res.text();
+    if(/^<!DOCTYPE|<html/i.test(text.trim())) throw new Error("html");
+    const wb = XLSX.read(text, { type:"string" });
+    ingest([{ name:"Google Sheet", rows: XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header:1, raw:false, defval:"" }) }], "Google Sheet");
+  }catch(err){
+    msg("Could not reach that sheet. Set its sharing to <b>Anyone with the link</b>, then try again. This pulls one tab per fetch — add <b>&amp;gid=</b> for a specific one, or upload the .xlsx to get every tab as a chapter.", true);
+  }
+};
+
+$("samples").innerHTML = Object.keys(SAMPLES).map(k => `<button class="chip" data-k="${k}">${k}</button>`).join("");
+$("samples").querySelectorAll(".chip").forEach(b => {
+  b.onclick = () => ingest(SAMPLES[b.dataset.k].map(s => ({ name:s.name, rows:s.rows.map(r => r.slice()) })), b.dataset.k);
+});
+
+$("allSheets").onclick = () => { S.sheets.forEach(s => s.on = true);  drawSheetChips(); drawTabs(); drawPreview(); drawCols(); recheck(); };
+$("noSheets").onclick  = () => { S.sheets.forEach(s => s.on = false); drawSheetChips(); drawTabs(); recheck(); };
+$("allCols").onclick   = () => { const sh = S.sheets[S.active]; if(sh){ sh.cols = sh.cols.map(() => true); sh.auto = sh.auto.map(() => false); drawCols(); recheck(); } };
+$("noCols").onclick    = () => { const sh = S.sheets[S.active]; if(sh){ sh.cols = sh.cols.map(() => false); sh.anchors = sh.anchors.map(() => false); drawCols(); recheck(); } };
+$("copyAll").onclick   = copySetupToAll;
+$("shareBtn").onclick  = shareLink;
+$("presetBtn").onclick = downloadPreset;
+
+function setSeg(id, key, value){
+  S[key] = value;
+  $(id).querySelectorAll("button").forEach(b => b.classList.toggle("is-on", +b.dataset.v === value));
+}
+function wireSeg(id, key){
+  $(id).querySelectorAll("button").forEach(b => {
+    b.onclick = () => { setSeg(id, key, +b.dataset.v); $("shareMsg").innerHTML = ""; recheck(); };
+  });
+}
+wireSeg("segCount", "count");
+wireSeg("segTime", "seconds");
+
+$("startBtn").onclick  = () => { if(recheck()) startQuiz(S.pool); };
+$("readyStart").onclick = () => startQuiz(S.pool);
+$("readySetup").onclick = () => { S.shared = false; show("scSetup"); recheck(); };
+$("againBtn").onclick  = () => startQuiz(S.pool);
+$("missBtn").onclick   = () => startQuiz(S.misses.map(m => ({ si:m.si, r:m.r, filled:[m.qCol, m.aCol] })));
+$("backBtn").onclick   = () => { show(S.shared ? "scReady" : "scSetup"); if(!S.shared) recheck(); };
+$("quitBtn").onclick   = () => { clearInterval(S.timerId); show(S.shared ? "scReady" : "scSetup"); };
+
+document.addEventListener("keydown", e => {
+  if(!$("scQuiz").classList.contains("is-on") || S.locked) return;
+  const n = parseInt(e.key, 10);
+  if(n >= 1 && n <= 4){ const b = $("opts").querySelectorAll(".opt")[n - 1]; if(b) b.click(); }
+});
+
+/* ============================================================
+   7 · BOOT — a share link or a preset skips setup entirely
+   ============================================================ */
+(async function boot(){
+  const hash = location.hash || "";
+  try{
+    if(hash.length > 3){
+      const p = await unpack(hash);
+      if(p) return openShared(p);
+    }
+    const preset = new URLSearchParams(location.search).get("preset");
+    if(preset){
+      const res = await fetch(preset);
+      if(!res.ok) throw new Error(res.status);
+      return openShared(await res.json());
+    }
+  }catch(err){
+    msg("That shared quiz could not be opened — the link may have been cut short in transit. Load a sheet below instead.", true);
+  }
+})();
+
+/* ============================================================
+   OPTIONAL · REMEMBER SCORES ON GITHUB PAGES
+   ------------------------------------------------------------
+   localStorage is blocked inside the Claude preview, so it is
+   left out above. On your own hosting, paste this in and call
+   saveRun() from the marked line inside finish().
+   ------------------------------------------------------------
+   const KEY = "excelQuizzer.history";
+
+   function saveRun(){
+     try{
+       const hist = JSON.parse(localStorage.getItem(KEY) || "[]");
+       hist.unshift({
+         at:       new Date().toISOString(),
+         source:   S.srcLabel,
+         chapters: S.sheets.filter(s => s.on).map(s => s.name),
+         score:    S.score,
+         total:    S.quiz.length
+       });
+       localStorage.setItem(KEY, JSON.stringify(hist.slice(0, 50)));
+     }catch(e){}
+   }
+   ============================================================ */
+</script>
+</body>
+</html>
